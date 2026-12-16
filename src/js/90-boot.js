@@ -9,6 +9,7 @@ function boot(){
   A.capture.init();
   A.samples.init();
   A.tools.init();
+  A.study.init();
   A.guide.init();
   A.sheet.init();
   A.flip.init();

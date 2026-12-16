@@ -151,6 +151,7 @@ Y.snapX = function(x){
 /* 列の中の「目印」の高さの候補：動画は背景と違う明るさの山、ぱらぱら漫画は赤い線 */
 Y.peaks = function(f, x){
   var s=A.src, H=s.H, a=new Uint8ClampedArray(H*3), out=[], j;
+  if(s.yAt){ var v=s.yAt(f,x); return v==null?[]:[v]; }
   A.column(f, x, Math.max(3,A.band), a, 0);
   if(s.kind==='flip'){
     var sy=0, sw=0;
@@ -215,7 +216,7 @@ Y.renderOv = function(){
   if(A.tool && A.tool.drawYt){ ctxO.save(); A.tool.drawYt(ctxO,Y); ctxO.restore(); }
   // カーソル（WAVE-F-21）
   var cx=Y.f2c(A.cur+0.5);
-  ctxO.strokeStyle=s.light?'rgba(20,30,50,.75)':'rgba(255,255,255,.7)'; ctxO.lineWidth=1.2;
+  ctxO.strokeStyle=A.cursorColor || (s.light?'rgba(20,30,50,.75)':'rgba(255,255,255,.7)'); ctxO.lineWidth=A.cursorColor?1.8:1.2;
   ctxO.setLineDash([4,3]); ctxO.beginPath(); ctxO.moveTo(cx,0); ctxO.lineTo(cx,H); ctxO.stroke(); ctxO.setLineDash([]);
   ctxO.fillStyle=ctxO.strokeStyle; ctxO.beginPath(); ctxO.moveTo(cx-5,0); ctxO.lineTo(cx+5,0); ctxO.lineTo(cx,7); ctxO.fill();
 };
@@ -229,6 +230,7 @@ Y.follow = function(f){
 /* 点の高さの推定：列の中で背景といちばん違う画素（赤い線があれば赤を優先） */
 Y.pointY = function(f, x){
   var s=A.src, H=s.H, a=new Uint8ClampedArray(H*3);
+  if(s.yAt) return s.yAt(f,x);      // 生成したサンプルは高さが計算で分かる（学ぶ版）
   A.column(f, x, Math.max(3,A.band), a, 0);
   var red=[], lum=[], sr=0;
   for(var y=0;y<H;y++){
