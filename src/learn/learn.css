@@ -67,3 +67,12 @@
 .prow{flex-wrap:nowrap}
 .prow .pane{flex:none}
 .prow .panehead{white-space:normal;flex-wrap:wrap;row-gap:0}
+
+/* 名前を付けるカード（learn/01 §3） */
+.namelayer{position:fixed;inset:0;z-index:50}
+.namelayer canvas{position:absolute;left:0;top:0}
+.namecard{position:absolute;background:#1b2333;border:2px solid #6fe3c1;border-radius:14px;padding:14px 16px;
+  box-shadow:0 10px 40px rgba(0,0,0,.55);transition:opacity .35s;font-size:1rem;line-height:1.6}
+.namecard .big{font-size:1.35rem;font-weight:800;margin-top:6px;color:#fff}
+.namecard .big b{color:#6fe3c1}
+.bigbtn{font-size:1.1rem;padding:10px 22px}

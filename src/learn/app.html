@@ -32,7 +32,7 @@
 
     <div id="viewRow" class="viewrow hidden">
       <div class="pane" id="vidPane">
-        <div class="panehead"><span class="lhead"><b class="tcol" id="hdT">t = 0.00 s</b><span class="mut small" id="hdTsub">の y-x図</span></span>
+        <div class="panehead"><span class="lhead"><b class="tcol" id="hdT">t = 0.00 s</b><span class="mut small" id="hdTsub">の 波の形</span></span>
           <span id="vidTitle" class="hidden"></span><span id="vidInfo" class="hidden"></span></div>
         <div class="canvwrap" id="vidWrap">
           <canvas id="cvVid"></canvas>
@@ -40,7 +40,7 @@
         </div>
       </div>
       <div class="pane" id="ytPane">
-        <div class="panehead"><span class="lhead" id="hdXbox"><b class="xcol" id="hdX">x = — cm</b><span class="mut small">の y-t図</span></span>
+        <div class="panehead"><span class="lhead" id="hdXbox"><b class="xcol" id="hdX">x = — cm</b><span class="mut small" id="hdXsub">の 玉の記録</span></span>
           <span id="ytInfo" class="hidden"></span></div>
         <div class="canvwrap scrollx" id="ytWrap">
           <canvas id="cvYt"></canvas>
@@ -112,6 +112,12 @@
   </aside>
 </main>
 
+</div>
+
+<!-- 名前を付けるカード -->
+<div id="nameLayer" class="namelayer hidden" aria-live="polite">
+  <canvas id="cvName"></canvas>
+  <div id="nameCard" class="namecard" role="dialog" aria-label="名前"></div>
 </div>
 
 <!-- build: learn/js/*.js -->

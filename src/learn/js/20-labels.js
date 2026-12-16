@@ -25,6 +25,10 @@ function heads(){
   var s=A.src; if(!s) return;
   A.$('#hdT').textContent = L.tText(A.cur);
   A.show('#hdT', L.showT); A.show('#hdTsub', L.showT);
+  // 名前が付くまでは、中身を言い表す言葉で呼ぶ（04-screen §3）
+  var N=A.naming||{};
+  A.$('#hdTsub').textContent = N.yx ? 'の y-x図' : 'の 波の形';
+  A.$('#hdXsub').textContent = N.yt ? 'の y-t図' : 'の 玉の記録';
   var parts=A.lines.map(function(l){ return L.xText(l.x); });
   var hx=A.$('#hdX');
   if(parts.length>1){

@@ -47,6 +47,7 @@ function boot(){
   A.yt.init();
   A.study.init();
   A.labels.init();
+  A.naming.init();
   A.part1.init();
   A.practice.init();
   A.$('#goPart1').addEventListener('click',Lr.startSteps);
