@@ -2,7 +2,10 @@
 
 生徒が撮影した波の動画と、手描き作図の連番写真から、y-x図・y-t図・ぱらぱら漫画を連動して見せる高校物理のWebアプリ。
 
-- 段階：試作版（実装 0.1）。仕様は 0.2。実機での確認はこれから（[docs/README.md](docs/README.md) の「引き継ぎ」）。
+- 入口は2つ（WAVE-N-13）
+  - **探究版**（このページ）：自分たちで撮った動画と作図の連番で調べる
+  - **学ぶ版**（[learn/](learn/)）：アプリの中で作った波で、y-x図と y-t図の行き来をステップで学ぶ
+- 段階：探究版は試作版、学ぶ版は第1部と練習問題A〜Cの試作版。仕様は 0.4。実機での確認はこれから（[docs/README.md](docs/README.md) の「引き継ぎ」）。
 - 仕様書：[docs/README.md](docs/README.md)
 - 共通の前提：[docs/common/](docs/common/)（全アプリ共通の仕様書群からの写し）
 
@@ -34,12 +37,15 @@
 ## 開発
 
 ```
-python3 build.py      # src/ をまとめて index.html を作る（Python 3 だけで動く）
+python3 build.py      # src/ をまとめて index.html と learn/index.html を作る（Python 3 だけで動く）
 ```
+
+学ぶ版は、共通の部品（00-core・20-view・30-yt・45-study）と src/learn/js/ を連結して作る（build.py の SHARED）。
 
 ```
 .
-├── index.html         配布用（build.py が生成。直接は編集しない）
+├── index.html         探究版（build.py が生成。直接は編集しない）
+├── learn/index.html   学ぶ版（build.py が生成。直接は編集しない）
 ├── build.py
 ├── src/
 │   ├── app.html       画面の骨組み
@@ -53,12 +59,24 @@ python3 build.py      # src/ をまとめて index.html を作る（Python 3 だ
 │       ├── 20-view.js      y-x図・位置線・再生
 │       ├── 30-yt.js        y-t図
 │       ├── 40-tools.js     「調べる」
+│       ├── 45-study.js     打点・予想・記録・描き直し（探究版と学ぶ版で共通）
 │       ├── 50-guide.js     「y-t図をつくる」
 │       ├── 60-sheet.js     用紙の生成と印刷
 │       ├── 70-flip.js      ぱらぱら漫画
 │       ├── 80-ui.js        タブ・設定欄
 │       └── 90-boot.js      起動
+│   └── learn/         学ぶ版だけのもの
+│       ├── app.html / learn.css
+│       └── js/
+│           ├── 10-gen.js       サンプルの生成、実写の読み込み
+│           ├── 20-labels.js    x・t の見出しと目盛り
+│           ├── 30-part1.js     第1部「横波」ステップ0〜8
+│           ├── 40-practice.js  練習問題 A〜C
+│           └── 90-boot.js      メニューと起動
+├── samples/           実写（real-wave.mp4 を置くと、学ぶ版のステップ8と探究版のサンプル5で使う）
 └── docs/              仕様書
 ```
 
-公開：GitHub の Settings → Pages で、ブランチ `main`、フォルダ `/ (root)` を選ぶ。
+公開：GitHub の Settings → Pages で、ブランチ `main`、フォルダ `/ (root)` を選ぶ。学ぶ版は `…/wave-three-views/learn/` で開く。
+
+実写の置き方：`samples/real-wave.mp4`（H.264、3〜6秒）を置く。長さの目盛り（cm）を出すときは、同じ場所に `samples/real-wave.json` を置き、`{"pxPerM": 動画の横幅の画素で1 mあたりの画素数, "width": 動画の横幅の画素}` を書く。

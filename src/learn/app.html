@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12151b">
+<title>波のグラフ ステップ学習（波の3つの見方・学ぶ版）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="learn">
+<div id="app">
+
+<header id="hdr">
+  <button class="btn sm" id="btnHome" title="最初の画面にもどる">メニュー</button>
+  <div class="brand">波のグラフ ステップ学習</div>
+  <div class="srcname mut small" id="srcName"></div>
+  <button class="btn sm" id="btnPanel" aria-expanded="true" title="説明欄を畳む／開く">説明欄を畳む</button>
+</header>
+
+<div class="rotate-note hidden" id="rotateNote">スマホを横向きにすると、y-x図とy-t図を大きく並べられます。</div>
+
+<main id="main">
+
+  <!-- ===== 左：グラフ ===== -->
+  <section id="stage" aria-label="グラフ">
+    <div id="empty" class="empty learnhome">
+      <div>
+        <p class="hero">波のグラフを、手を動かして学ぶ</p>
+        <p class="mut">y-x図と y-t図の行き来を、問いと操作のステップで確かめます。<br>右の「メニュー」から始めましょう。</p>
+      </div>
+    </div>
+
+    <div id="viewRow" class="viewrow hidden">
+      <div class="pane" id="vidPane">
+        <div class="panehead"><span class="lhead"><b class="tcol" id="hdT">t = 0.00 s</b><span class="mut small" id="hdTsub">の y-x図</span></span>
+          <span id="vidTitle" class="hidden"></span><span id="vidInfo" class="hidden"></span></div>
+        <div class="canvwrap" id="vidWrap">
+          <canvas id="cvVid"></canvas>
+          <canvas id="cvVidOv" class="ov"></canvas>
+        </div>
+      </div>
+      <div class="pane" id="ytPane">
+        <div class="panehead"><span class="lhead" id="hdXbox"><b class="xcol" id="hdX">x = — cm</b><span class="mut small">の y-t図</span></span>
+          <span id="ytInfo" class="hidden"></span></div>
+        <div class="canvwrap scrollx" id="ytWrap">
+          <canvas id="cvYt"></canvas>
+          <canvas id="cvYtOv" class="ov"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div id="transport" class="transport hidden">
+      <button class="btn icon" id="btnFirst" title="最初のコマにもどる（Home）" aria-label="最初のコマにもどる">⏮</button>
+      <button class="btn icon" id="btnPrev" title="1コマもどる（←）" aria-label="1コマもどる">◀</button>
+      <button class="btn icon primary" id="btnPlay" title="再生／停止（スペース）" aria-label="再生">▶</button>
+      <button class="btn icon" id="btnNext" title="1コマすすむ（→）" aria-label="1コマすすむ">▶▏</button>
+      <input type="range" id="rngT" min="0" max="0" value="0" step="1" aria-label="時刻">
+      <span class="tlabel" id="tLabel">—</span>
+      <label class="small">速さ
+        <select id="selRate"></select>
+      </label>
+    </div>
+
+    <!-- 練習問題 -->
+    <div id="practice" class="practice hidden">
+      <div class="prow">
+        <div class="pane">
+          <div class="panehead"><span class="lhead"><b class="tcol" id="pxHead">t = 0</b><span class="mut small">の y-x図</span></span><span class="mut small" id="pxSub"></span></div>
+          <div class="canvwrap paper"><canvas id="cvPx"></canvas></div>
+        </div>
+        <div class="pane" id="ptPane">
+          <div class="panehead"><span class="lhead"><b class="xcol" id="ptHead">点P</b><span class="mut small">の y-t図</span></span><span class="mut small" id="ptSub"></span></div>
+          <div class="canvwrap paper"><canvas id="cvPt"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 右：説明と操作 ===== -->
+  <aside id="panel" aria-label="説明と操作">
+    <div class="tabpane" id="homePane">
+      <h3>メニュー</h3>
+      <div class="menu">
+        <button class="btn wide menuitem" id="goPart1"><b>第1部　横波</b><span class="mut small">ステップ0〜8：y-x図と y-t図の行き来</span></button>
+        <button class="btn wide menuitem" id="goPractice1"><b>練習問題（第1部）</b><span class="mut small">5問：y-t図を描く・速度の向き・進む向き</span></button>
+        <button class="btn wide menuitem" disabled><b>第2部　縦波</b><span class="mut small">準備中</span></button>
+      </div>
+      <p class="small" style="margin-top:18px"><a href="../">探究版（自分たちで撮った動画で調べる）</a></p>
+      <p class="mut small">この学ぶ版で使う波は、アプリの中で作ったものです（最後のステップだけ実写）。動画や写真を外へ送ることはありません。</p>
+    </div>
+
+    <div class="tabpane hidden" id="stepPane">
+      <ol class="steps" id="lSteps"></ol>
+      <div class="guidebody" id="lBody"></div>
+      <div class="row guidenav">
+        <button class="btn" id="lBack">もどる</button>
+        <span class="grow"></span>
+        <button class="btn primary" id="lNext">次へ</button>
+      </div>
+    </div>
+
+    <div class="tabpane hidden" id="practPane">
+      <div class="pbar"><span id="pCount">問題 1 / 5</span><span class="mut small" id="pScore"></span></div>
+      <div class="guidebody" id="pBody"></div>
+      <div class="row guidenav" id="pNav">
+        <button class="btn sm" id="pHint">ヒント</button>
+        <span class="grow"></span>
+        <button class="btn primary" id="pCheck">答え合わせ</button>
+        <button class="btn primary hidden" id="pNext">次の問題</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+</div>
+
+<!-- build: learn/js/*.js -->
+<script src="js/00-core.js"></script>
+<!-- /build -->
+</body>
+</html>

@@ -1,0 +1,484 @@
+/* =========================================================
+   第1部「横波」ステップ0〜8（learn/01-part1-transverse.md、WAVE-L-F-10〜F-15）
+   どのステップも「問い → 操作 → 確かめる」。画面の文言は問いと操作の指示だけにし、結論は言わない。
+   打点・予想・記録は共通部品 A.study を使う。
+   ========================================================= */
+(function(A){
+'use strict';
+var S=A.study, L=A.labels, G=A.gen;
+var P = A.part1 = {step:0, reached:0};
+var NAMES=['1つの玉を追う','その場所だけを残す','点を打って予想する','記録して比べる','y-t図から y-x図へ','2か所を比べる','向きの違う波','形がちがう山','実写でやってみる'];
+var ADV=5;            // ステップ2で1回のタップで進めるコマ数（1周期60コマを12回で打つ、WAVE-L-Q-02）
+var st={};            // ステップごとの答えの記録
+
+function body(html){ A.$('#lBody').innerHTML=html; }
+function q(text, choices, id){
+  return '<div class="q"><b>'+text+'</b><div class="choices" id="'+id+'">'+
+    choices.map(function(c,i){ return '<button class="btn sm" data-i="'+i+'">'+c+'</button>'; }).join('')+'</div></div>';
+}
+function onChoice(id, fn){
+  A.$$('#'+id+' button').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(b.parentNode.dataset.done) return;
+      fn(+b.dataset.i, b);
+    });
+  });
+}
+function mark(id, pick, correct){
+  var box=A.$('#'+id); box.dataset.done='1';
+  A.$$('button',box).forEach(function(b){
+    var i=+b.dataset.i;
+    if(i===pick) b.classList.add(i===correct||correct==null?'ok':'ng');
+    else if(i===correct && pick!==correct) b.classList.add('ok');
+    b.disabled = i!==pick && i!==correct;
+  });
+}
+function result(html){ var r=A.$('#lRes'); if(r) r.innerHTML=html; }
+
+/* ---------- 共通の道具：ステップごとに y-x図・y-t図のタップの意味を変える ---------- */
+var mode={vid:null, yt:null};       // function(p) を入れる。false を返すとふつうの操作（位置線の移動・時刻の移動）
+var tool = {
+  kind:'learn',
+  vidDown:function(p,e){ if(S.tapMode) return S.tool.vidDown(p,e); return mode.vid ? mode.vid(p) : undefined; },
+  ytDown:function(p,e){ if(S.predMode) return S.tool.ytDown(p,e); return mode.yt ? mode.yt(p) : false; },
+  ytMove:function(p,e){ return S.tool.ytMove(p,e); },
+  ytUp:function(p,e){ S.tool.ytUp(p,e); }
+};
+
+function showYt(on){ A.$('#ytPane').classList.toggle('off',!on); }
+function transport(on){ A.show('#transport',on); }
+function setLine(x){ A.lines=[{x:x}]; A.emit('lines'); }
+function ensure(id){ if(!A.src || A.src.id!==id){ G.open(id); S.reset(); S.enabled=true; return true; } return false; }
+function nearestBall(x){ var b=G.BALLS[0]; G.BALLS.forEach(function(v){ if(Math.abs(v-x)<Math.abs(b-x)) b=v; }); return b; }
+/* 線の場所が t=0 のあと最初に山（いちばん上）になるコマ */
+function firstCrest(x, from){
+  var N=A.N(), best=-1;
+  for(var f=Math.max(1,from||0); f<N-1; f++){
+    var a=G.disp(f-1,x), b=G.disp(f,x), c=G.disp(f+1,x);
+    if(b>=a && b>c && b>G.AMP*0.8){ best=f; break; }
+  }
+  return best;
+}
+
+/* ---------- 画面 ---------- */
+function setNav(ok){
+  A.$('#lNext').disabled = !ok || S.busy();
+  A.$('#lBack').disabled = P.step<=0 || S.busy();
+  A.$('#lNext').textContent = P.step===8 ? 'メニューへ' : '次へ';
+  if(ok) P.reached=Math.max(P.reached, P.step+1);
+  A.$$('#lSteps li').forEach(function(li){
+    var n=+li.dataset.step;
+    li.classList.toggle('on', n===P.step);
+    li.classList.toggle('done', n!==P.step && n<P.reached);
+  });
+}
+function okNow(){
+  var k=P.step, s=st[k]||{};
+  if(k===0) return s.answered;
+  if(k===1) return s.dimmed;
+  if(k===2) return S.pred.length>1 || S.dotCount()>=Math.floor(A.N()/ADV);
+  if(k===3) return S.recorded;
+  if(k===4) return s.answered;
+  if(k===5) return s.answered;
+  if(k===6) return s.r && s.l;
+  if(k===7) return s.recorded;
+  return true;
+}
+function nav(){ setNav(okNow()); }
+
+/* ---------- 各ステップ ---------- */
+var STEPS=[];
+
+/* 0：1つの玉を追う */
+STEPS[0]=function(){
+  ensure('right'); A.lines=[]; A.emit('lines');
+  L.showT=true; L.showX=false; L.ball=st[0]&&st[0].ball; L.trail=!!(st[0]&&st[0].answered); L.arrow=0;
+  showYt(false); transport(true);
+  A.maxLines=1;
+  mode.vid=function(p){
+    var b=nearestBall(p.x);
+    if(Math.abs(A.view.sx2c(b)-A.view.sx2c(p.x))>24) return true;
+    st[0]=st[0]||{}; st[0].ball=b; L.ball=b; A.view.renderOv(); draw();
+    return true;
+  };
+  function draw(){
+    var s=st[0]||{};
+    body('<p>玉を1つ選んでタップしましょう。選んだ玉に色が付きます。</p>'+
+      '<p>▶ で再生して、その玉を目で追いましょう。</p>'+
+      (s.ball!=null ? q('選んだ玉は、右へ進んでいきましたか？',['進んでいった','進んでいない'],'c0') : '')+
+      '<div class="result" id="lRes"></div>');
+    if(s.ball!=null){
+      if(s.answered){ mark('c0',s.pick,null); res(); }
+      onChoice('c0',function(i){
+        s.answered=true; s.pick=i; mark('c0',i,null);
+        L.trail=true; A.view.renderOv(); res(); nav();
+      });
+    }
+    nav();
+  }
+  function res(){ result('選んだ玉が通った場所を、すべて重ねて表示しました。<br>あなたの答え：'+(st[0].pick?'進んでいない':'進んでいった')); }
+  draw();
+};
+
+/* 1：その場所だけを残す */
+STEPS[1]=function(){
+  ensure('right');
+  var s=st[1]=st[1]||{};
+  var b=(st[0]&&st[0].ball)||G.BALLS[11];
+  setLine(b); L.ball=b; L.trail=false; L.showX=false; L.arrow=0;
+  showYt(false); transport(true);
+  mode.vid=function(){ return true; };       // 線は動かさない
+  body('<p>選んだ玉の場所に、縦の線を置きました。</p>'+
+    '<p>「その場所だけを残す」を押して、▶ で再生しましょう。</p>'+
+    '<button class="btn" id="lDim"></button>');
+  var btn=A.$('#lDim');
+  var lab=function(){ btn.textContent=S.dimOn()?'全体を見る':'その場所だけを残す'; };
+  lab();
+  btn.addEventListener('click',function(){ S.setDim(!S.dimOn()); lab(); s.dimmed=true; nav(); });
+  nav();
+};
+
+/* 2：点を打って予想する */
+STEPS[2]=function(){
+  ensure('right');
+  if(!A.lines.length) setLine((st[0]&&st[0].ball)||G.BALLS[11]);
+  L.ball=null; L.showX=true; L.arrow=0;
+  showYt(true); transport(false);
+  S.tapMode=true; S.adv=function(){ return ADV; };
+  A.ytLocked=true;
+  if(!S.recorded) A.ytReveal={upto:0};
+  mode.vid=null;
+  S.onDot=function(){ counts(); nav(); };
+  S.onWrap=function(){ A.toast('最後まで打ちました。最初のコマにもどります'); };
+  body('<p>線の上で、玉がある高さを、左の<b>y-x図</b>でタップしましょう。タップすると右の<b>y-t図</b>に点が打たれて、少し先のコマへ進みます。</p>'+
+    '<p class="small">打った点：<b id="lDotN">0</b> 個</p>'+
+    '<div class="row"><button class="btn sm" id="lUndo">1つもどる</button></div>'+
+    '<div class="q"><b>何点か打ったら、続きを予想しましょう。</b><div class="row"><button class="btn" id="lPred">続きを予想して描く</button></div>'+
+    '<p class="mut small" id="lPredHint"></p></div>');
+  A.$('#lUndo').addEventListener('click',function(){ S.undoDot(); counts(); nav(); });
+  A.$('#lPred').addEventListener('click',function(){
+    S.predMode=!S.predMode; this.classList.toggle('on',S.predMode);
+    A.$('#lPredHint').textContent = S.predMode ? '右の y-t図の上を、左から右へなぞって描きます。' : '';
+  });
+  function counts(){ var n=S.dotCount(); A.$('#lDotN').textContent=n; A.$('#lPred').disabled=n<3; }
+  counts();
+  nav();
+};
+
+/* 3：記録して比べる */
+STEPS[3]=function(){
+  ensure('right');
+  L.showX=true; L.ball=null; L.arrow=0;
+  showYt(true); transport(false);
+  S.tapMode=false; S.predMode=false; A.ytLocked=true;
+  if(!S.recorded) A.ytReveal={upto:0};
+  mode.vid=function(){ return true; };
+  body('<p>「記録をはじめる」を押すと、線の場所の玉の動きが、右の<b>y-t図</b>に記録されていきます。</p>'+
+    '<p>あなたが打った点と予想の線と、比べましょう。</p>'+
+    '<div class="row small"><label>速さ <select id="lSpeed"><option value="slow">ゆっくり</option><option value="normal" selected>ふつう</option><option value="fast">はやい</option></select></label></div>'+
+    '<div class="row"><button class="btn primary" id="lRec">記録をはじめる</button><button class="btn sm" id="lSkip">最後までとばす</button></div>');
+  A.$('#lRec').addEventListener('click',function(){
+    S.record(A.$('#lSpeed').value).then(function(){ transport(S.recorded); nav(); });
+    nav();
+  });
+  A.$('#lSkip').addEventListener('click',function(){ S.finish(); transport(true); nav(); });
+  if(S.recorded) transport(true);
+  nav();
+};
+
+/* 4：y-t図から y-x図へ */
+STEPS[4]=function(){
+  ensure('right');
+  if(!A.lines.length) setLine(G.BALLS[11]);
+  var s=st[4]=st[4]||{}, x=A.lines[0].x;
+  L.showX=true; L.ball=null; L.arrow=0;
+  showYt(true); transport(true);
+  S.tapMode=false; S.predMode=false; S.showMine=false; A.ytLocked=false; A.ytReveal=null;
+  S.setDim(false);
+  var fc=firstCrest(x, 8); if(fc<0) fc=firstCrest(x,0);
+  L.star={f:fc, y:G.Y0-G.disp(fc,x)};
+  var T4=Math.round(G.T*G.FPS/4);
+  if(!s.cands){ s.cands=[fc, (fc+T4)%A.N(), (fc+2*T4)%A.N()]; shuffle(s.cands); }
+  mode.vid=function(){ return true; };
+  mode.yt=function(p){
+    var f=Math.floor(A.yt.c2f(p.cx));
+    if(Math.abs(f-fc)<=2){ s.checked=true; A.stop(); A.goto(fc); result(resText()+'<br>y-x図が★の瞬間に切り替わりました。'); nav(); return true; }
+    return false;
+  };
+  body('<div class="q"><b>右の y-t図の ★ の瞬間、y-x図はどんな形でしょう？</b><div class="cands" id="c4"></div></div>'+
+    '<div class="result" id="lRes"></div>'+
+    '<p class="mut small">選んだら、右の y-t図の ★ をタップして確かめましょう。</p>');
+  var box=A.$('#c4');
+  s.cands.forEach(function(f){
+    var d=document.createElement('div'); d.className='cand'; d.appendChild(thumb(f,x,124)); d.dataset.f=f;
+    d.addEventListener('click',function(){
+      if(s.answered) return;
+      s.answered=true; s.pick=f; showMarks(); result(resText()); nav();
+    });
+    box.appendChild(d);
+  });
+  function showMarks(){
+    A.$$('#c4 .cand').forEach(function(d){
+      var f=+d.dataset.f;
+      if(f===s.pick) d.classList.add('pick', f===fc?'ok':'ng');
+      else if(f===fc) d.classList.add('ok');
+    });
+  }
+  function resText(){ return s.pick===fc ? '<span class="okt">○</span> 選んだ形は ★ の瞬間の y-x図です。' : '<span class="ngt">×</span> 緑の枠が ★ の瞬間の y-x図です。'; }
+  if(s.answered){ showMarks(); result(resText()); }
+  A.toStart();
+  nav();
+};
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+/* コマ f の y-x図の小さな絵（線つき） */
+function thumb(f, x, w){
+  var s=A.src, h=Math.round(w*s.H/s.W), c=A.canvas(w,h), ctx=c.getContext('2d');
+  var tmp=A.canvas(s.W,s.H); tmp.getContext('2d').putImageData(s.frames[f],0,0);
+  ctx.drawImage(tmp,0,0,w,h);
+  ctx.strokeStyle='#5aa9ff'; ctx.lineWidth=1.5; var lx=x*w/s.W;
+  ctx.beginPath(); ctx.moveTo(lx,0); ctx.lineTo(lx,h); ctx.stroke();
+  return c;
+}
+
+/* 5：2か所を比べる */
+STEPS[5]=function(){
+  ensure('right');
+  if(!A.lines.length) setLine(G.BALLS[11]);
+  var s=st[5]=st[5]||{};
+  A.lines = s.x2!=null ? [A.lines[0], {x:s.x2}] : A.lines.slice(0,1);
+  A.emit('lines');
+  L.showX=true; L.ball=null; L.arrow=0; L.star=null;
+  showYt(true); transport(true);
+  S.tapMode=false; S.showMine=false; S.setDim(false); A.ytLocked=false;
+  A.maxLines=2;
+  mode.yt=null;
+  mode.vid=function(p){
+    if(A.lines.length>=2) return true;
+    var x=nearestBall(p.x);
+    if(Math.abs(x-A.lines[0].x)<20){ A.toast('いまの線から少しはなれた場所をタップしましょう'); return true; }
+    A.lines.push({x:x}); s.x2=x; A.emit('lines');
+    A.ytReveal={upto:0}; A.yt.renderBase();
+    draw(); return true;
+  };
+  function draw(){
+    var x1=A.lines[0].x, x2=s.x2;
+    body('<p>もう1か所、線を置きましょう。左の<b>y-x図</b>で、いまの線から少しはなれた玉をタップします。</p>'+
+      '<p class="mut small">2本目の線は紫です。同じ y-t図に重ねて描きます。</p>'+
+      (x2!=null ? q('t = 0 のあと、先に山（いちばん上）になるのは、どちらの場所？',['青の線（'+L.xText(x1)+'）','紫の線（'+L.xText(x2)+'）'],'c5') : '')+
+      '<div class="result" id="lRes"></div>');
+    if(x2!=null){
+      var c1=firstCrest(x1,0), c2=firstCrest(x2,0), correct=c1<=c2?0:1;
+      if(s.answered){ mark('c5',s.pick,correct); }
+      else A.ytReveal={upto:0};
+      onChoice('c5',function(i){
+        s.answered=true; s.pick=i; mark('c5',i,correct);
+        result((i===correct?'<span class="okt">○</span> ':'<span class="ngt">×</span> ')+'2か所の y-t図を描きます。');
+        A.toStart(); S.sweep(function(){ nav(); });
+      });
+    }
+    A.yt.renderBase(); nav();
+  }
+  draw();
+};
+
+/* 6：向きの違う波 */
+STEPS[6]=function(){
+  var s=st[6]=st[6]||{};
+  s.cur = s.cur || 'right';
+  ensure(s.cur);
+  var X=80;                                  // t = 0 の y-x図で、変位が0の玉（16 cm）
+  setLine(X);
+  L.showX=true; L.ball=null; L.star=null; L.arrow=s.cur==='right'?1:-1;
+  showYt(true); transport(true);
+  S.tapMode=false; S.showMine=false; S.setDim(false); A.ytLocked=false; A.maxLines=1;
+  mode.vid=function(){ return true; }; mode.yt=null;
+  A.toStart();
+  var dirKey=s.cur==='right'?'r':'l';
+  var up = G.disp(1,X) > G.disp(0,X);       // このあと上がるか
+  if(!s[dirKey]) A.ytReveal={upto:0};
+  body('<p>線の場所（'+L.xText(X)+'）の玉に注目します。y-x図の上の矢印が、波の進む向きです。</p>'+
+    q('t = 0 のあと、線の場所の玉は上がる？下がる？（'+(s.cur==='right'?'右へ進む波':'左へ進む波')+'）',['上がる','下がる'],'c6')+
+    '<div class="result" id="lRes"></div>'+
+    '<div class="row"><button class="btn" id="lSwitch"></button></div>'+
+    '<div class="thumbrow" id="lThumbs"></div>');
+  var sw=A.$('#lSwitch');
+  sw.textContent = s.cur==='right' ? '左へ進む波に切り替える' : '右へ進む波に切り替える';
+  sw.disabled = !s[dirKey];
+  sw.addEventListener('click',function(){ s.cur = s.cur==='right'?'left':'right'; STEPS[6](); });
+  if(s[dirKey]) { mark('c6', s[dirKey].pick, up?0:1); }
+  onChoice('c6',function(i){
+    s[dirKey]={pick:i}; mark('c6',i,up?0:1);
+    result((i===(up?0:1)?'<span class="okt">○</span> ':'<span class="ngt">×</span> ')+'再生して、y-t図を描きます。');
+    A.toStart();
+    S.sweep(function(){ keepThumb(); A.play(); sw.disabled=false; nav(); });
+  });
+  function keepThumb(){
+    s.img=s.img||{};
+    s.img[s.cur]=A.$('#cvYt').toDataURL('image/png');
+    thumbs();
+  }
+  function thumbs(){
+    var box=A.$('#lThumbs'); box.innerHTML='';
+    ['right','left'].forEach(function(k){
+      if(!(s.img&&s.img[k])) return;
+      var fig=document.createElement('figure'); var im=document.createElement('img'); im.src=s.img[k]; im.alt='';
+      fig.appendChild(im); fig.appendChild(document.createTextNode((k==='right'?'右へ進む波':'左へ進む波')+'の y-t図'));
+      box.appendChild(fig);
+    });
+  }
+  thumbs();
+  nav();
+};
+
+/* 7：形がちがう山 */
+STEPS[7]=function(){
+  var s=st[7]=st[7]||{};
+  ensure('pulse');
+  var X=160; setLine(X);
+  // 時間軸を y-x図と同じ縮尺にそろえる（WAVE-F-27）：1コマあたり v / fps 画素
+  A.src.ppfManual=true; A.ppf=G.VP/G.FPS; A.view.layout();
+  L.showX=true; L.ball=null; L.star=null; L.arrow=1;
+  showYt(true); transport(true);
+  S.tapMode=false; S.showMine=false; S.setDim(false); A.ytLocked=false; A.maxLines=1;
+  mode.vid=function(){ return true; }; mode.yt=null;
+  if(!s.recorded) A.ytReveal={upto:0};
+  // 山の真ん中が線の右にあるコマを見せる
+  var fShow=Math.round((X+90+10)/G.VP*G.FPS);
+  A.stop(); A.goto(Math.min(A.N()-1,fShow));
+  var kinds=s.kinds||(s.kinds=shuffle(['ok','mirror','sym']));
+  body('<p>前が急で、後ろがなだらかな山が右へ進みます。▶ で再生して、形を見ましょう。</p>'+
+    '<div class="q"><b>線の場所（'+L.xText(X)+'）の y-t図は、どんな形になる？</b><div class="cands" id="c7"></div></div>'+
+    '<div class="result" id="lRes"></div>'+
+    '<div class="row"><button class="btn primary" id="lRec7">記録して確かめる</button></div>'+
+    '<p class="mut small">y-t図の横の縮尺は、y-x図と同じにしてあります。</p>');
+  var box=A.$('#c7');
+  kinds.forEach(function(k){
+    var d=document.createElement('div'); d.className='cand'; d.dataset.k=k; d.appendChild(shape(k));
+    d.addEventListener('click',function(){ if(s.answered) return; s.answered=true; s.pick=k; marks(); nav(); A.$('#lRec7').disabled=false; });
+    box.appendChild(d);
+  });
+  function marks(){
+    A.$$('#c7 .cand').forEach(function(d){
+      var k=d.dataset.k;
+      if(k===s.pick) d.classList.add('pick', k==='ok'?'ok':'ng');
+      else if(k==='ok' && s.recorded) d.classList.add('ok');
+    });
+    if(s.recorded) result(s.pick==='ok'?'<span class="okt">○</span> 選んだ形と、記録した y-t図を比べましょう。':'<span class="ngt">×</span> 緑の枠の形と、記録した y-t図を比べましょう。');
+  }
+  var rec=A.$('#lRec7'); rec.disabled=!s.answered;
+  rec.addEventListener('click',function(){
+    rec.disabled=true;
+    S.record('fast').then(function(done){
+      if(done){
+        s.recorded=true; A.goto(Math.min(A.N()-1,fShow)); marks();
+        // 山が線を通る時間帯が見えるように y-t図をずらす
+        var fA=Math.round((X+10)/G.VP*G.FPS);
+        A.$('#ytWrap').scrollLeft=Math.max(0, A.yt.f2c(fA)-40);
+      }
+      rec.disabled=false; nav();
+    });
+    nav();
+  });
+  if(s.answered) marks();
+  nav();
+};
+/* 候補の形：ok = 時間とともに急に上がり、なだらかに下がる（y-t図） */
+function shape(kind){
+  var w=150, h=64, c=A.canvas(w,h), ctx=c.getContext('2d');
+  ctx.fillStyle='#0a0c10'; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='rgba(200,210,225,.35)'; ctx.beginPath(); ctx.moveTo(0,h-10); ctx.lineTo(w,h-10); ctx.stroke();
+  ctx.fillStyle='rgba(220,228,240,.8)'; ctx.font='10px system-ui'; ctx.fillText('t →',w-22,h-1);
+  function prof(u){       // u: 0〜1（左から右）
+    var a=0.2, b;
+    if(kind==='ok'){ if(u<a) return 0; if(u<a+0.08) return Math.sin(Math.PI/2*(u-a)/0.08); b=(u-a-0.08)/0.5; return b<1?1-b*b*(3-2*b):0; }
+    if(kind==='mirror'){ var v=1-u; if(v<a) return 0; if(v<a+0.08) return Math.sin(Math.PI/2*(v-a)/0.08); b=(v-a-0.08)/0.5; return b<1?1-b*b*(3-2*b):0; }
+    var m=Math.exp(-Math.pow((u-0.5)/0.13,2)); return m;
+  }
+  ctx.strokeStyle='#e9edf3'; ctx.lineWidth=2; ctx.beginPath();
+  for(var i=0;i<=w;i++){ var y=h-10-prof(i/w)*(h-22); if(i)ctx.lineTo(i,y); else ctx.moveTo(i,y); }
+  ctx.stroke();
+  return c;
+}
+
+/* 8：実写 */
+STEPS[8]=function(){
+  var s=st[8]=st[8]||{};
+  L.showX=true; L.ball=null; L.star=null; L.arrow=0;
+  showYt(true); transport(true);
+  S.tapMode=false; S.showMine=false; A.ytLocked=false; A.maxLines=1;
+  mode.yt=null;
+  mode.vid=function(){ return S.busy() ? true : false; };     // 線は自由に置ける
+  function draw(){
+    var fake=A.src && A.src.id==='fake';
+    body((fake?'<p class="mut small">（実写の動画はまだ用意されていないため、仮の素材を表示しています）</p>':'')+
+      '<p>ウェーブマシンの波です。これまでと同じことを、実写でやってみましょう。</p>'+
+      '<ol class="small"><li>左の<b>y-x図</b>で、棒の先の玉をタップして線を置く</li><li>「その場所だけを残す」</li><li>「記録をはじめる」</li></ol>'+
+      '<div class="row"><button class="btn" id="lDim8"></button><button class="btn primary" id="lRec8">記録をはじめる</button></div>'+
+      '<div class="q" id="lEnd8"'+(s.recorded?'':' style="display:none"')+'><b>おつかれさまでした。</b>'+
+      '<p class="small">自分たちで撮った動画でも、同じことができます。</p>'+
+      '<div class="row"><a class="btn sm" href="../">探究版（撮った動画で調べる）</a><button class="btn sm" id="lToPrac">練習問題へ</button></div></div>');
+    var d=A.$('#lDim8'), lab=function(){ d.textContent=S.dimOn()?'全体を見る':'その場所だけを残す'; d.disabled=!A.lines.length; };
+    lab(); d.addEventListener('click',function(){ S.setDim(!S.dimOn()); lab(); });
+    var r=A.$('#lRec8'); r.disabled=!A.lines.length;
+    r.addEventListener('click',function(){
+      S.record('normal').then(function(done){ if(done){ s.recorded=true; A.$('#lEnd8').style.display=''; } nav(); });
+      nav();
+    });
+    var tp=A.$('#lToPrac'); if(tp) tp.addEventListener('click',function(){ A.learn.startPractice(); });
+    nav();
+  }
+  if(A.src && (A.src.id==='real'||A.src.id==='fake')){ draw(); return; }
+  body('<p>実写を読み込んでいます…</p>');
+  G.loadReal().then(function(src){
+    if(P.step!==8) return;
+    if(src){ A.setSource(src); } else { G.open('fake'); }
+    S.reset(); S.enabled=true; A.maxLines=1;
+    draw();
+  });
+};
+
+/* ---------- 進め方 ---------- */
+P.go = function(k){
+  S.cancel(); A.stop();
+  if(P.step===7 && k!==7 && A.src){ A.src.ppfManual=false; }
+  P.step=A.clamp(k,0,8);
+  // ステップに入るときの共通の状態
+  S.enabled=true; S.tapMode=false; S.predMode=false; S.onDot=null; S.onWrap=null;
+  S.showMine = P.step<=3;
+  A.ytLocked=false; A.ytReveal=null; L.star=null; mode.vid=null; mode.yt=null;
+  if(P.step!==1 && P.step!==2 && P.step!==3) S.setDim(false);
+  A.tool=tool;
+  STEPS[P.step]();
+  if(A.src && P.step!==4 && P.step!==7) A.toStart();
+  if(A.src) A.view.layout();
+  L.refresh();
+  A.$('#stage').scrollTop=0;
+};
+P.start = function(){
+  var ol=A.$('#lSteps'); ol.innerHTML='';
+  NAMES.forEach(function(n,i){
+    var li=document.createElement('li'); li.dataset.step=i; li.textContent=n;
+    li.addEventListener('click',function(){ if(i<=P.reached && i!==P.step && !S.busy()) P.go(i); });
+    ol.appendChild(li);
+  });
+  P.go(Math.min(P.step, P.reached));
+};
+
+P.init = function(){
+  A.$('#lNext').addEventListener('click',function(){
+    if(P.step===8){ A.learn.home(); return; }
+    P.go(P.step+1);
+  });
+  A.$('#lBack').addEventListener('click',function(){ P.go(P.step-1); });
+  // 予想を描き終えたら「次へ」を見直す
+  A.$('#cvYt').addEventListener('pointerup',function(){ if(A.learn && A.learn.view==='steps' && P.step===2) nav(); });
+  // ステップ8：線を置いたら、ボタンを使えるようにする
+  A.on('lines',function(){
+    if(!A.learn || A.learn.view!=='steps' || P.step!==8) return;
+    var d=A.$('#lDim8'), r=A.$('#lRec8');
+    if(d) d.disabled=!A.lines.length;
+    if(r) r.disabled=!A.lines.length || S.busy();
+  });
+};
+
+})(W);

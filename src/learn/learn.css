@@ -1,0 +1,69 @@
+/* =========================================================
+   学ぶ版だけのスタイル（learn/04-screen.md）
+   場所 x は青、時刻 t はオレンジで全画面を通す。
+   ========================================================= */
+:root{ --xcol:#5aa9ff; --tcol:#ff8a3d; --mine:#ff6fb5; --l2:#b58cff; }
+.xcol{color:var(--xcol)}
+.tcol{color:var(--tcol)}
+.lhead{display:inline-flex;align-items:baseline;gap:6px}
+.lhead b{font-size:1.25rem;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.panehead{align-items:baseline}
+#hdXbox{transition:opacity .5s}
+#hdXbox.off{opacity:0}
+#ytPane.off{visibility:hidden}
+#vidInfo,#vidTitle,#ytInfo{display:none!important}
+.cand canvas{max-width:100%}
+.learnhome .hero{font-size:1.4rem;font-weight:700;color:var(--fg);margin-bottom:8px}
+
+.menu{display:flex;flex-direction:column;gap:8px}
+.menuitem{flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px}
+.menuitem b{font-size:1rem}
+
+#lSteps{counter-reset:st -1}
+#lSteps li{cursor:default}
+#lSteps li.done{cursor:pointer}
+.q{background:#1b2333;border:1px solid #33435e;border-radius:10px;padding:8px 10px;margin:8px 0}
+.q b{color:var(--fg)}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.choices .btn.ok{background:#1f4d3b;border-color:#3fbf8a}
+.choices .btn.ng{background:#4d1f2a;border-color:#e0607a}
+.cands{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.cand{background:#0b0d12;border:2px solid var(--line);border-radius:8px;padding:3px;cursor:pointer;line-height:0}
+.cand canvas{display:block;border-radius:4px}
+.cand.ok{border-color:#3fbf8a}
+.cand.ng{border-color:#e0607a}
+.cand.pick{box-shadow:0 0 0 2px var(--fg)}
+.result{margin-top:8px;font-size:.92rem}
+.result .okt{color:#5fe0a8;font-weight:700}
+.result .ngt{color:#ff8fa3;font-weight:700}
+.thumbrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.thumbrow figure{margin:0;font-size:.8rem;color:var(--mut)}
+.thumbrow img{display:block;max-width:150px;border-radius:4px;border:1px solid var(--line)}
+
+/* 練習問題 */
+.practice{display:flex;flex-direction:column;gap:10px}
+.prow{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.canvwrap.paper{background:#0d1118;border-radius:6px}
+#cvPx,#cvPt{touch-action:none}
+#cvPt{cursor:crosshair}
+.pbar{display:flex;justify-content:space-between;align-items:baseline;margin:2px 0 8px;font-weight:700}
+.pts{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.pts .row{margin:0}
+.pts .lbl{width:2.2em;font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:#252c3a;border:0;border-right:1px solid var(--line);color:var(--fg);min-height:38px;min-width:52px;cursor:pointer;font-size:.95rem}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--xcol);color:#06121f;font-weight:700}
+.seg button.ok{outline:2px solid #3fbf8a;outline-offset:-2px}
+.seg button.ng{outline:2px solid #e0607a;outline-offset:-2px}
+
+/* 背の低い画面（スマホの横持ち）：ステップの一覧はいまのステップだけにする */
+@media (max-height:520px){
+  #lSteps li:not(.on){display:none}
+  #hdr{padding:4px 10px}
+  .brand{font-size:.92rem}
+}
+
+.prow{flex-wrap:nowrap}
+.prow .pane{flex:none}
+.prow .panehead{white-space:normal;flex-wrap:wrap;row-gap:0}

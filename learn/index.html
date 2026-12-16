@@ -1,0 +1,2478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12151b">
+<title>波のグラフ ステップ学習（波の3つの見方・学ぶ版）</title>
+<style>
+/* =========================================================
+   波の3つの見方 — スタイル
+   色と寸法は :root のトークンをまず触る。
+   ========================================================= */
+:root{
+  --bg:#12151b; --panel:#191e27; --panel2:#1f2531; --line:#2c3443;
+  --fg:#e9edf3; --mut:#97a2b3;
+  --l1:#5aa9ff;      /* 位置線1（青） */
+  --l2:#ffc24a;      /* 位置線2（山吹） */
+  --pen:#6fe3c1;     /* ペン・予想 */
+  --red:#ff5a5a;     /* 合成波（赤） */
+  --tap:46px;
+  --panelw:340px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font-size:16px;line-height:1.55;
+  font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;
+  -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+.hidden{display:none!important}
+.mut{color:var(--mut)}
+.small{font-size:.88rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.grow{flex:1;min-width:0}
+.lbl{width:5.5em;flex:none}
+h2{font-size:1.1rem;margin:0 0 8px}
+h3{font-size:.95rem;margin:18px 0 6px;color:var(--fg);font-weight:700;
+  padding-left:8px;border-left:3px solid var(--line)}
+h3:first-child{margin-top:4px}
+p{margin:6px 0}
+a{color:#8cc4ff}
+a.btn{text-decoration:none}
+
+/* ---- ボタン・入力 ---- */
+button{font:inherit;color:inherit;touch-action:manipulation}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:#252c3a;border:1px solid var(--line);border-radius:10px;
+  padding:8px 13px;min-height:var(--tap);cursor:pointer;color:var(--fg);text-align:center}
+.btn:hover{background:#2e3747}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn:focus-visible,.tabs button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--l1);outline-offset:2px}
+.btn.primary{background:var(--l1);color:#06121f;border-color:transparent;font-weight:700}
+.btn.primary:hover{background:#79baff}
+.btn.sm{min-height:38px;padding:4px 10px;font-size:.88rem;border-radius:8px}
+.btn.wide{width:100%}
+.btn.icon{min-width:var(--tap);padding:6px 10px;font-size:1rem}
+.btn.on{background:var(--pen);color:#04150f;border-color:transparent;font-weight:700}
+.filebtn{position:relative;margin:4px 0}
+select,input.num{font:inherit;background:#252c3a;color:var(--fg);border:1px solid var(--line);
+  border-radius:8px;padding:5px 8px;min-height:38px}
+input.num{width:6.5em}
+label{display:inline-flex;gap:6px;align-items:center}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--l1)}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;flex:1;min-width:90px;height:34px}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:#303a4c;border-radius:3px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;
+  background:var(--l1);margin-top:-9px;border:2px solid var(--bg)}
+input[type=range]::-moz-range-track{height:6px;background:#303a4c;border-radius:3px}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--l1);border:2px solid var(--bg)}
+
+/* ---- 全体の配置 ---- */
+#app{display:flex;flex-direction:column;height:100%}
+#hdr{display:flex;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--line);flex:none}
+.brand{font-weight:700;letter-spacing:.04em}
+.srcname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#main{flex:1;display:flex;min-height:0}
+#stage{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px;gap:10px;overflow:auto}
+#panel{width:var(--panelw);flex:none;border-left:1px solid var(--line);background:var(--panel);
+  display:flex;flex-direction:column;min-height:0}
+body.panel-closed #panel{display:none}
+.rotate-note{background:#2b2210;color:#ffdca3;border-bottom:1px solid #5a4520;padding:6px 14px;font-size:.88rem}
+
+.empty{flex:1;display:flex;align-items:center;justify-content:center;color:var(--mut);
+  border:1px dashed var(--line);border-radius:12px;min-height:240px;text-align:center;padding:20px}
+
+/* ---- 映像とグラフ（縦の目盛りをそろえるため横並び） ---- */
+.viewrow{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.pane{min-width:0;display:flex;flex-direction:column}
+#vidPane{flex:none}
+#ytPane{flex:1}
+.panehead{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;color:var(--mut);padding:0 2px 4px;white-space:nowrap}
+.panehead span:first-child{color:var(--fg)}
+.canvwrap{position:relative;background:#000;border-radius:6px;overflow:hidden;line-height:0}
+.canvwrap.scrollx{overflow-x:auto;overflow-y:hidden;background:#0a0c10;scrollbar-color:#3a4456 transparent}
+.canvwrap canvas{display:block;touch-action:none}
+.canvwrap canvas.ov{position:absolute;left:0;top:0;pointer-events:none}
+#cvVid{cursor:crosshair}
+#cvYt{cursor:pointer}
+
+.transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.transport input[type=range]{min-width:160px}
+.tlabel{font-variant-numeric:tabular-nums;min-width:8.5em;font-size:.92rem}
+.hint{background:#14263a;border:1px solid #284a6c;color:#c4ddf7;border-radius:10px;padding:8px 12px;font-size:.92rem}
+
+/* ---- タブ ---- */
+.tabs{display:flex;flex-wrap:wrap;gap:2px;padding:8px 8px 0;border-bottom:1px solid var(--line);flex:none}
+.tabs button{background:transparent;border:0;border-bottom:3px solid transparent;color:var(--mut);
+  padding:8px 9px;min-height:42px;cursor:pointer;font-size:.9rem}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--l1);font-weight:700}
+.tabs button:disabled{opacity:.35;cursor:not-allowed}
+.tabpane{padding:10px 14px 24px;overflow-y:auto;flex:1}
+.subcard{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+#srcVideo{width:100%;border-radius:6px;background:#000;max-height:180px}
+.progress{height:8px;background:#2a3242;border-radius:4px;overflow:hidden;margin-top:8px}
+.progress div{height:100%;width:0;background:var(--pen);transition:width .1s}
+
+.capov{position:fixed;right:16px;bottom:16px;width:280px;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;padding:10px;z-index:40;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.capov video{width:100%;border-radius:6px;background:#000;display:block;margin-bottom:6px}
+.samplelist{display:flex;flex-direction:column;gap:6px}
+.samplelist .btn{justify-content:flex-start;text-align:left}
+
+/* ---- ガイド ---- */
+.steps{list-style:none;margin:4px 0 10px;padding:0;display:flex;flex-direction:column;gap:2px;counter-reset:st}
+.steps li{counter-increment:st;color:var(--mut);padding:5px 8px;border-radius:8px;font-size:.9rem}
+.steps li::before{content:counter(st);display:inline-flex;align-items:center;justify-content:center;
+  width:1.6em;height:1.6em;margin-right:8px;border-radius:50%;border:1px solid var(--line);font-size:.8rem}
+.steps li.on{background:var(--panel2);color:var(--fg);font-weight:700}
+.steps li.on::before{background:var(--l1);color:#06121f;border-color:transparent}
+.steps li.done::before{content:"✓";background:#2b3a33;color:var(--pen);border-color:transparent}
+.guidebody{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:120px}
+.guidebody p{margin:4px 0 8px}
+.guidenav{margin-top:10px}
+
+/* ---- ぱらぱら ---- */
+.thumbs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:6px 0}
+.thumb{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px;font-size:.8rem;cursor:pointer}
+.thumb.cur{border-color:var(--l1);box-shadow:0 0 0 1px var(--l1)}
+.thumb img,.thumb canvas{width:100%;display:block;border-radius:4px;background:#fff}
+.thumb .tt{display:flex;justify-content:space-between;align-items:center;margin-top:3px;gap:4px}
+.thumb .tag{color:var(--mut)}
+.thumb .tag.warn{color:#ffb4a0}
+.thumb .acts{display:flex;gap:4px}
+.thumb .acts button{background:#2a3242;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.75rem;cursor:pointer;min-height:28px}
+.thumb.missing{display:flex;align-items:center;justify-content:center;min-height:70px;color:var(--mut);border-style:dashed;cursor:default}
+details.teacher{margin-top:18px;border-top:1px solid var(--line);padding-top:8px}
+details.teacher summary{cursor:pointer;color:var(--mut);font-size:.9rem;min-height:36px;display:flex;align-items:center}
+
+.sheetprev{margin:10px 0;background:#fff;border-radius:6px;line-height:0}
+.sheetprev svg{width:100%;height:auto}
+
+/* ---- モーダル ---- */
+.modal{position:fixed;inset:0;background:rgba(5,7,10,.78);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.modalbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;max-width:980px;width:100%;max-height:100%;overflow:auto}
+.cornerwrap{background:#000;border-radius:6px;line-height:0;margin:8px 0}
+#cvCorner{width:100%;touch-action:none;cursor:crosshair}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#263245;border:1px solid #3a4b66;
+  color:var(--fg);padding:10px 16px;border-radius:10px;z-index:60;max-width:90vw;font-size:.92rem;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+
+/* ---- 狭い画面 ---- */
+@media (max-width:900px){
+  :root{--panelw:300px}
+}
+@media (max-width:700px) and (orientation:portrait){
+  #main{flex-direction:column;overflow:auto}
+  #stage{overflow:visible;flex:none}
+  #panel{width:100%;border-left:0;border-top:1px solid var(--line)}
+  .tabpane{overflow:visible}
+}
+@media (prefers-reduced-motion:reduce){ .progress div{transition:none} }
+
+/* ---- 印刷（用紙） ---- */
+#printArea{display:none}
+@media print{
+  @page{size:A4 landscape;margin:0}
+  html,body{background:#fff;height:auto}
+  #app > *:not(#printArea){display:none!important}
+  #app{display:block;height:auto}
+  #printArea{display:block}
+  #printArea .page{width:297mm;height:210mm;page-break-after:always;break-after:page;overflow:hidden}
+  #printArea .page:last-child{page-break-after:auto;break-after:auto}
+  #printArea svg{width:297mm;height:210mm;display:block}
+}
+
+/* =========================================================
+   学ぶ版だけのスタイル（learn/04-screen.md）
+   場所 x は青、時刻 t はオレンジで全画面を通す。
+   ========================================================= */
+:root{ --xcol:#5aa9ff; --tcol:#ff8a3d; --mine:#ff6fb5; --l2:#b58cff; }
+.xcol{color:var(--xcol)}
+.tcol{color:var(--tcol)}
+.lhead{display:inline-flex;align-items:baseline;gap:6px}
+.lhead b{font-size:1.25rem;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.panehead{align-items:baseline}
+#hdXbox{transition:opacity .5s}
+#hdXbox.off{opacity:0}
+#ytPane.off{visibility:hidden}
+#vidInfo,#vidTitle,#ytInfo{display:none!important}
+.cand canvas{max-width:100%}
+.learnhome .hero{font-size:1.4rem;font-weight:700;color:var(--fg);margin-bottom:8px}
+
+.menu{display:flex;flex-direction:column;gap:8px}
+.menuitem{flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px}
+.menuitem b{font-size:1rem}
+
+#lSteps{counter-reset:st -1}
+#lSteps li{cursor:default}
+#lSteps li.done{cursor:pointer}
+.q{background:#1b2333;border:1px solid #33435e;border-radius:10px;padding:8px 10px;margin:8px 0}
+.q b{color:var(--fg)}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.choices .btn.ok{background:#1f4d3b;border-color:#3fbf8a}
+.choices .btn.ng{background:#4d1f2a;border-color:#e0607a}
+.cands{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.cand{background:#0b0d12;border:2px solid var(--line);border-radius:8px;padding:3px;cursor:pointer;line-height:0}
+.cand canvas{display:block;border-radius:4px}
+.cand.ok{border-color:#3fbf8a}
+.cand.ng{border-color:#e0607a}
+.cand.pick{box-shadow:0 0 0 2px var(--fg)}
+.result{margin-top:8px;font-size:.92rem}
+.result .okt{color:#5fe0a8;font-weight:700}
+.result .ngt{color:#ff8fa3;font-weight:700}
+.thumbrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.thumbrow figure{margin:0;font-size:.8rem;color:var(--mut)}
+.thumbrow img{display:block;max-width:150px;border-radius:4px;border:1px solid var(--line)}
+
+/* 練習問題 */
+.practice{display:flex;flex-direction:column;gap:10px}
+.prow{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.canvwrap.paper{background:#0d1118;border-radius:6px}
+#cvPx,#cvPt{touch-action:none}
+#cvPt{cursor:crosshair}
+.pbar{display:flex;justify-content:space-between;align-items:baseline;margin:2px 0 8px;font-weight:700}
+.pts{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.pts .row{margin:0}
+.pts .lbl{width:2.2em;font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:#252c3a;border:0;border-right:1px solid var(--line);color:var(--fg);min-height:38px;min-width:52px;cursor:pointer;font-size:.95rem}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--xcol);color:#06121f;font-weight:700}
+.seg button.ok{outline:2px solid #3fbf8a;outline-offset:-2px}
+.seg button.ng{outline:2px solid #e0607a;outline-offset:-2px}
+
+/* 背の低い画面（スマホの横持ち）：ステップの一覧はいまのステップだけにする */
+@media (max-height:520px){
+  #lSteps li:not(.on){display:none}
+  #hdr{padding:4px 10px}
+  .brand{font-size:.92rem}
+}
+
+.prow{flex-wrap:nowrap}
+.prow .pane{flex:none}
+.prow .panehead{white-space:normal;flex-wrap:wrap;row-gap:0}
+
+</style>
+</head>
+<body class="learn">
+<div id="app">
+
+<header id="hdr">
+  <button class="btn sm" id="btnHome" title="最初の画面にもどる">メニュー</button>
+  <div class="brand">波のグラフ ステップ学習</div>
+  <div class="srcname mut small" id="srcName"></div>
+  <button class="btn sm" id="btnPanel" aria-expanded="true" title="説明欄を畳む／開く">説明欄を畳む</button>
+</header>
+
+<div class="rotate-note hidden" id="rotateNote">スマホを横向きにすると、y-x図とy-t図を大きく並べられます。</div>
+
+<main id="main">
+
+  <!-- ===== 左：グラフ ===== -->
+  <section id="stage" aria-label="グラフ">
+    <div id="empty" class="empty learnhome">
+      <div>
+        <p class="hero">波のグラフを、手を動かして学ぶ</p>
+        <p class="mut">y-x図と y-t図の行き来を、問いと操作のステップで確かめます。<br>右の「メニュー」から始めましょう。</p>
+      </div>
+    </div>
+
+    <div id="viewRow" class="viewrow hidden">
+      <div class="pane" id="vidPane">
+        <div class="panehead"><span class="lhead"><b class="tcol" id="hdT">t = 0.00 s</b><span class="mut small" id="hdTsub">の y-x図</span></span>
+          <span id="vidTitle" class="hidden"></span><span id="vidInfo" class="hidden"></span></div>
+        <div class="canvwrap" id="vidWrap">
+          <canvas id="cvVid"></canvas>
+          <canvas id="cvVidOv" class="ov"></canvas>
+        </div>
+      </div>
+      <div class="pane" id="ytPane">
+        <div class="panehead"><span class="lhead" id="hdXbox"><b class="xcol" id="hdX">x = — cm</b><span class="mut small">の y-t図</span></span>
+          <span id="ytInfo" class="hidden"></span></div>
+        <div class="canvwrap scrollx" id="ytWrap">
+          <canvas id="cvYt"></canvas>
+          <canvas id="cvYtOv" class="ov"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div id="transport" class="transport hidden">
+      <button class="btn icon" id="btnFirst" title="最初のコマにもどる（Home）" aria-label="最初のコマにもどる">⏮</button>
+      <button class="btn icon" id="btnPrev" title="1コマもどる（←）" aria-label="1コマもどる">◀</button>
+      <button class="btn icon primary" id="btnPlay" title="再生／停止（スペース）" aria-label="再生">▶</button>
+      <button class="btn icon" id="btnNext" title="1コマすすむ（→）" aria-label="1コマすすむ">▶▏</button>
+      <input type="range" id="rngT" min="0" max="0" value="0" step="1" aria-label="時刻">
+      <span class="tlabel" id="tLabel">—</span>
+      <label class="small">速さ
+        <select id="selRate"></select>
+      </label>
+    </div>
+
+    <!-- 練習問題 -->
+    <div id="practice" class="practice hidden">
+      <div class="prow">
+        <div class="pane">
+          <div class="panehead"><span class="lhead"><b class="tcol" id="pxHead">t = 0</b><span class="mut small">の y-x図</span></span><span class="mut small" id="pxSub"></span></div>
+          <div class="canvwrap paper"><canvas id="cvPx"></canvas></div>
+        </div>
+        <div class="pane" id="ptPane">
+          <div class="panehead"><span class="lhead"><b class="xcol" id="ptHead">点P</b><span class="mut small">の y-t図</span></span><span class="mut small" id="ptSub"></span></div>
+          <div class="canvwrap paper"><canvas id="cvPt"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 右：説明と操作 ===== -->
+  <aside id="panel" aria-label="説明と操作">
+    <div class="tabpane" id="homePane">
+      <h3>メニュー</h3>
+      <div class="menu">
+        <button class="btn wide menuitem" id="goPart1"><b>第1部　横波</b><span class="mut small">ステップ0〜8：y-x図と y-t図の行き来</span></button>
+        <button class="btn wide menuitem" id="goPractice1"><b>練習問題（第1部）</b><span class="mut small">5問：y-t図を描く・速度の向き・進む向き</span></button>
+        <button class="btn wide menuitem" disabled><b>第2部　縦波</b><span class="mut small">準備中</span></button>
+      </div>
+      <p class="small" style="margin-top:18px"><a href="../">探究版（自分たちで撮った動画で調べる）</a></p>
+      <p class="mut small">この学ぶ版で使う波は、アプリの中で作ったものです（最後のステップだけ実写）。動画や写真を外へ送ることはありません。</p>
+    </div>
+
+    <div class="tabpane hidden" id="stepPane">
+      <ol class="steps" id="lSteps"></ol>
+      <div class="guidebody" id="lBody"></div>
+      <div class="row guidenav">
+        <button class="btn" id="lBack">もどる</button>
+        <span class="grow"></span>
+        <button class="btn primary" id="lNext">次へ</button>
+      </div>
+    </div>
+
+    <div class="tabpane hidden" id="practPane">
+      <div class="pbar"><span id="pCount">問題 1 / 5</span><span class="mut small" id="pScore"></span></div>
+      <div class="guidebody" id="pBody"></div>
+      <div class="row guidenav" id="pNav">
+        <button class="btn sm" id="pHint">ヒント</button>
+        <span class="grow"></span>
+        <button class="btn primary" id="pCheck">答え合わせ</button>
+        <button class="btn primary hidden" id="pNext">次の問題</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+</div>
+
+<script>
+/* ========== 00-core.js ========== */
+/* =========================================================
+   コア — 全体で使う道具と状態
+   W.src  : いま開いているコマの集まり（動画・サンプル・ぱらぱら漫画で共通の形）
+   W.cur  : いま表示しているコマ番号
+   W.lines: 位置線（元画像の画素で x を持つ）
+   ========================================================= */
+var W = (function(){
+'use strict';
+var A = {};
+
+A.$  = function(s,r){return (r||document).querySelector(s);};
+A.$$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
+A.clamp = function(v,a,b){return Math.max(a,Math.min(b,v));};
+A.show = function(sel,on){var e=(typeof sel==='string')?A.$(sel):sel; if(e)e.classList.toggle('hidden',!on);};
+A.dpr = function(){return Math.min(2,window.devicePixelRatio||1);};
+A.sleep = function(ms){return new Promise(function(r){setTimeout(r,ms);});};
+A.raf = function(){return new Promise(function(r){requestAnimationFrame(r);});};
+
+var toastT=null;
+A.toast = function(msg,ms){
+  var el=A.$('#toast');
+  if(!el){el=document.createElement('div');el.id='toast';el.className='toast';el.setAttribute('role','status');document.body.appendChild(el);}
+  el.textContent=msg; el.style.display='block';
+  clearTimeout(toastT); toastT=setTimeout(function(){el.style.display='none';},ms||3000);
+};
+A.saveCanvas = function(cv,name){
+  cv.toBlob(function(b){
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(b); a.download=name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(a.href);},3000);
+  },'image/png');
+};
+A.canvas = function(w,h){var c=document.createElement('canvas'); c.width=w; c.height=h; return c;};
+
+/* ---------- ちいさなイベント ---------- */
+var subs={};
+A.on = function(k,fn){(subs[k]=subs[k]||[]).push(fn);};
+A.emit = function(k,a){(subs[k]||[]).forEach(function(f){f(a);});};
+
+/* ---------- 状態 ---------- */
+A.src = null;
+A.cur = 0;
+A.lines = [];          // [{x:元画像の画素}]
+A.band = 3;            // 位置線の幅（元画像の画素）
+A.ppf = 2;             // y-t図で1コマに割り当てる幅（元画像の画素）
+A.maxLines = 2;
+A.LINE_COLORS = ['#5aa9ff','#ffc24a'];
+A.LINE_RGB = [[90,169,255],[255,194,74]];
+A.LINE_DARK = ['#1d6fd6','#c07f00'];   // 白い背景の上で使う濃い色
+A.snap = true;         // 線と点を目印に吸い付ける
+
+/* src の形
+   { kind:'video'|'sample'|'flip', name, W, H,
+     frames:[ImageData], times:[秒]（動画の再生時刻）|null,
+     fps, slow（撮影倍率：実時間 = 再生時間 × slow）,
+     pxPerM|null, light（背景が明るいか）, unit:'s'|'T', perPeriod（ぱらぱら漫画の1周期のコマ数） } */
+A.setSource = function(s){
+  A.stop && A.stop();
+  A.src = s;
+  A.cur = 0;
+  A.lines = [];
+  if(s.kind==='flip'){ A.band=5; A.ppf=Math.max(24,Math.round(s.W/10)); }
+  else { A.band=3; A.ppf=2; }
+  A.emit('source', s);
+  A.emit('frame');
+};
+/* フレームだけ差し替える（傾き補正・ぱらぱら漫画の表示切替など） */
+A.replaceFrames = function(frames, extra){
+  var s=A.src; if(!s) return;
+  s.frames=frames;
+  if(extra) for(var k in extra) s[k]=extra[k];
+  A.cur=A.clamp(A.cur,0,frames.length-1);
+  A.emit('frames');
+  A.emit('frame');
+};
+
+A.N = function(){return A.src?A.src.frames.length:0;};
+
+/* コマ i の実時間（秒）。撮影倍率を掛ける。 */
+A.timeOf = function(i){
+  var s=A.src; if(!s) return 0;
+  if(s.unit==='T') return i/s.perPeriod;          // 周期 T を単位にした値
+  var t = s.times ? (s.times[i]-s.times[0]) : i/s.fps;
+  return t*(s.slow||1);
+};
+A.fmtTime = function(i){
+  var s=A.src; if(!s) return '—';
+  if(s.unit==='T'){
+    var n=i, d=s.perPeriod;
+    return 't = '+(n===0?'0':(n+'T/'+d))+'　（'+(i+1)+' / '+A.N()+' コマ）';
+  }
+  return 't = '+A.timeOf(i).toFixed(3)+' s　（'+(i+1)+' / '+A.N()+' コマ）';
+};
+/* 実時間で1コマあたり何秒か（y-t図の横軸の換算に使う） */
+A.dtReal = function(){
+  var s=A.src; if(!s) return 1/30;
+  if(s.unit==='T') return 1/s.perPeriod;
+  return (s.slow||1)/s.fps;
+};
+
+A.goto = function(i){
+  if(!A.src) return;
+  i=A.clamp(Math.round(i),0,A.N()-1);
+  if(i===A.cur) return;
+  A.cur=i; A.emit('frame');
+};
+
+/* 列の平均：フレーム f の x を中心に幅 band の列を平均し、RGB を H 個返す */
+A.column = function(f, x, band, out, off){
+  var s=A.src, im=s.frames[f], w=s.W, h=s.H, d=im.data;
+  var b=Math.max(1,Math.round(band));
+  var x0=Math.round(x-(b-1)/2); x0=A.clamp(x0,0,w-1);
+  var x1=A.clamp(x0+b-1,0,w-1), n=x1-x0+1;
+  for(var y=0;y<h;y++){
+    var r=0,g=0,bl=0, p=(y*w+x0)*4;
+    for(var k=0;k<n;k++,p+=4){r+=d[p];g+=d[p+1];bl+=d[p+2];}
+    var o=off+y*3; out[o]=r/n; out[o+1]=g/n; out[o+2]=bl/n;
+  }
+};
+
+/* 背景が明るいかどうか（最初のコマの平均の明るさで判定） */
+A.isLight = function(im){
+  var d=im.data, sum=0, n=0;
+  for(var i=0;i<d.length;i+=4*37){sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];n++;}
+  return (sum/n)>128;
+};
+
+return A;
+})();
+
+/* ========== 20-view.js ========== */
+/* =========================================================
+   y-x図（コマ表示）と再生（WAVE-F-10, F-12, F-13, N-02, N-12）
+   動画とy-t図は横に並べ、縦の目盛りをそろえる。
+   ========================================================= */
+(function(A){
+'use strict';
+var V = A.view = {s:1, crop:{x0:0,w:1}, dispH:0, cssW:0, narrow:false};
+var cvV, cvVO, ctxV, ctxVO, scratch;
+A.vidOverlays = [];      // 追加の描画（ガイド・ぱらぱら漫画）：function(ctx, V)
+A.tool = null;           // 一時的な道具（目盛り・傾き・打点など）。null なら位置線
+
+V.sx2c = function(x){ return (x-V.crop.x0)*V.s; };
+V.sy2c = function(y){ return y*V.s; };
+V.c2sx = function(cx){ return V.crop.x0 + cx/V.s; };
+V.c2sy = function(cy){ return cy/V.s; };
+
+function sizeCanvas(cv, cssW, cssH, pxW, pxH){
+  cv.style.width=cssW+'px'; cv.style.height=cssH+'px';
+  if(cv.width!==pxW) cv.width=pxW;
+  if(cv.height!==pxH) cv.height=pxH;
+}
+
+/* ---------- 配置 ---------- */
+V.layout = function(){
+  var s=A.src; if(!s) return;
+  var stage=A.$('#stage');
+  var avail=stage.clientWidth-24;
+  V.narrow = window.innerWidth<700 && window.innerHeight>window.innerWidth;
+  A.show('#rotateNote', V.narrow);
+  A.show('#vidInfo', !V.narrow);
+  A.$('#vidInfo').textContent = s.kind==='flip' ? '' : (s.W+'×'+s.H+'・'+s.frames.length+'コマ');
+  A.$('#vidTitle').textContent = V.narrow ? 'y-x図' : (s.kind==='flip' ? 'y-x図（作図の1コマ）' : 'y-x図（動画の1コマ）');
+  // 縦持ちでは位置線のまわりだけを細く切り抜く（WAVE-N-12）
+  if(V.narrow && A.lines.length){
+    var cw=Math.min(s.W, Math.round(s.H*0.5));
+    V.crop={x0:A.clamp(Math.round(A.lines[0].x-cw/2),0,s.W-cw), w:cw};
+  } else V.crop={x0:0,w:s.W};
+  var frac = V.narrow ? 0.36 : 0.58;
+  var maxH = Math.max(150, window.innerHeight - (V.narrow?260:210));
+  var vw = Math.max(120, avail*frac-6);
+  var sc = vw/V.crop.w;
+  if(s.H*sc>maxH) sc=maxH/s.H;
+  V.s=sc; V.cssW=Math.round(V.crop.w*sc); V.dispH=Math.round(s.H*sc);
+  var d=A.dpr();
+  sizeCanvas(cvV, V.cssW, V.dispH, V.crop.w, s.H);
+  sizeCanvas(cvVO, V.cssW, V.dispH, Math.round(V.cssW*d), Math.round(V.dispH*d));
+  A.$('#vidPane').style.width=V.cssW+'px';
+  // y-t図が全体（ぱらぱら漫画は1周期）ちょうど横幅に収まるように、1コマの幅を合わせる。
+  // 「1コマの幅」や「y-x図と同じ縮尺」で手で変えたら、そのままにする
+  if(!s.ppfManual) V.fitYt();
+  A.emit('layout');
+  V.render();
+};
+
+V.fitYt = function(){
+  var s=A.src; if(!s) return;
+  var avail=Math.max(60, A.$('#ytPane').clientWidth-4);
+  var p=avail/(V.s*A.N());
+  A.ppf = s.kind==='flip' ? Math.max(16, Math.floor(p)) : A.clamp(Math.floor(p*10)/10, 0.2, 60);
+  if(A.tools) A.tools.refresh();
+};
+
+/* ---------- 描画 ---------- */
+V.render = function(){
+  var s=A.src; if(!s||!s.frames.length) return;
+  var im=s.frames[A.cur];
+  ctxV.putImageData(im, -V.crop.x0, 0, V.crop.x0, 0, V.crop.w, s.H);
+  V.renderOv();
+  A.$('#tLabel').textContent=A.fmtTime(A.cur);
+  var r=A.$('#rngT'); r.max=A.N()-1; r.value=A.cur;
+};
+
+V.renderOv = function(){
+  var s=A.src; if(!s) return;
+  var d=A.dpr(), ctx=ctxVO;
+  ctx.setTransform(d,0,0,d,0,0);
+  ctx.clearRect(0,0,V.cssW,V.dispH);
+  // 1点だけ残す（ガイドの段階1）：線のまわり以外を暗くする
+  if(A.dim>0 && A.lines.length){
+    var L=A.lines[0], half=Math.max(A.band/2+2, 4);
+    var a=V.sx2c(L.x-half), b=V.sx2c(L.x+half);
+    ctx.fillStyle='rgba(0,0,0,'+(0.86*A.dim).toFixed(3)+')';
+    ctx.fillRect(0,0,Math.max(0,a),V.dispH);
+    ctx.fillRect(b,0,Math.max(0,V.cssW-b),V.dispH);
+  }
+  A.lines.forEach(function(L,i){
+    var x=V.sx2c(L.x), col=A.LINE_COLORS[i], bw=Math.max(1,A.band*V.s);
+    ctx.fillStyle=col; ctx.globalAlpha=0.16; ctx.fillRect(x-bw/2,0,bw,V.dispH); ctx.globalAlpha=1;
+    ctx.strokeStyle=col; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,V.dispH); ctx.stroke();
+    // つまみ
+    ctx.fillStyle=col;
+    [[x,9],[x,V.dispH-9]].forEach(function(p){ ctx.beginPath(); ctx.arc(p[0],p[1],7,0,Math.PI*2); ctx.fill(); });
+    ctx.fillStyle='#06121f'; ctx.font='bold 10px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(String(i+1), x, 9.5);
+  });
+  A.vidOverlays.forEach(function(f){ ctx.save(); f(ctx,V); ctx.restore(); });
+  if(A.tool && A.tool.drawVid){ ctx.save(); A.tool.drawVid(ctx,V); ctx.restore(); }
+};
+
+/* ---------- 位置線の操作 ---------- */
+var drag=null;
+function nearestLine(cx){
+  var best=-1, bd=16;
+  A.lines.forEach(function(L,i){ var dd=Math.abs(V.sx2c(L.x)-cx); if(dd<bd){bd=dd;best=i;} });
+  return best;
+}
+function evPos(e){
+  var r=cvV.getBoundingClientRect();
+  var cx=e.clientX-r.left, cy=e.clientY-r.top;
+  return {cx:cx, cy:cy, x:A.clamp(V.c2sx(cx),0,A.src.W-1), y:A.clamp(V.c2sy(cy),0,A.src.H-1)};
+}
+var lineEmitPending=false;
+function emitLines(){
+  if(lineEmitPending) return; lineEmitPending=true;
+  requestAnimationFrame(function(){ lineEmitPending=false; A.emit('lines'); });
+}
+A.on('lines', function(){ if(V.narrow) V.layout(); else V.renderOv(); });
+
+function onDown(e){
+  if(!A.src) return;
+  var p=evPos(e);
+  // 道具が受け取らなかった（false を返した）ときは、位置線の操作にする
+  if(A.tool && A.tool.vidDown && A.tool.vidDown(p,e)!==false){ V.renderOv(); return; }
+  var i=nearestLine(p.cx);
+  if(i<0){
+    if(A.lines.length>=A.maxLines){
+      if(A.maxLines===1){ A.lines[0].x=A.yt.snapX(p.x); i=0; }
+      else { A.toast('線は'+A.maxLines+'本までです。ドラッグで動かすか、「調べる」で消してください'); return; }
+    } else { A.lines.push({x:A.yt.snapX(p.x)}); i=A.lines.length-1; }
+    emitLines();
+  }
+  drag={i:i};
+  cvV.setPointerCapture(e.pointerId);
+}
+function onMove(e){
+  if(!A.src) return;
+  var p=evPos(e);
+  if(A.tool && A.tool.vidMove){ A.tool.vidMove(p,e); V.renderOv(); return; }
+  if(!drag) return;
+  A.lines[drag.i].x=A.yt.snapX(p.x); emitLines();
+}
+function onUp(e){
+  if(A.tool && A.tool.vidUp){ A.tool.vidUp(evPos(e),e); V.renderOv(); }
+  if(drag){ drag=null; A.emit('lines-done'); }
+}
+
+/* ---------- 再生 ---------- */
+var playing=false, last=0, acc=0;
+V.rateOpts = function(){
+  var s=A.src;
+  if(s && s.unit==='T') return [['1','1 コマ/秒'],['2','2 コマ/秒'],['4','4 コマ/秒'],['8','8 コマ/秒']];
+  return [['1','1倍'],['0.5','1/2'],['0.25','1/4'],['0.125','1/8']];
+};
+function fillRate(){
+  var sel=A.$('#selRate'), opts=V.rateOpts(), s=A.src;
+  sel.innerHTML=opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>';}).join('');
+  sel.value = (s&&s.unit==='T') ? '4' : '0.5';
+}
+function frameMs(){
+  var s=A.src, r=parseFloat(A.$('#selRate').value)||1;
+  if(s.unit==='T') return 1000/r;
+  return 1000/(s.fps*r);
+}
+function loop(ts){
+  if(!playing) return;
+  var dt=ts-last; last=ts; acc+=Math.min(dt,250);
+  var fm=frameMs(), moved=false;
+  while(acc>=fm){ acc-=fm; A.cur=(A.cur+1)%A.N(); moved=true; }
+  if(moved) A.emit('frame');
+  requestAnimationFrame(loop);
+}
+A.play = function(){
+  if(!A.src||playing) return;
+  playing=true; last=performance.now(); acc=0;
+  A.$('#btnPlay').textContent='❚❚'; A.$('#btnPlay').setAttribute('aria-label','停止');
+  requestAnimationFrame(loop);
+};
+A.stop = function(){
+  playing=false;
+  var b=A.$('#btnPlay'); if(b){ b.textContent='▶'; b.setAttribute('aria-label','再生'); }
+};
+A.isPlaying = function(){ return playing; };
+/* 最初のコマにもどる（y-t図も左端へ） */
+A.toStart = function(){
+  A.stop(); A.cur=-1; A.goto(0);
+  var w=A.$('#ytWrap'); if(w) w.scrollLeft=0;
+};
+
+V.init = function(){
+  cvV=A.$('#cvVid'); cvVO=A.$('#cvVidOv');
+  ctxV=cvV.getContext('2d'); ctxVO=cvVO.getContext('2d');
+  scratch=null;
+  cvV.addEventListener('pointerdown',onDown);
+  cvV.addEventListener('pointermove',onMove);
+  cvV.addEventListener('pointerup',onUp);
+  cvV.addEventListener('pointercancel',onUp);
+
+  A.$('#btnPlay').addEventListener('click',function(){ playing?A.stop():A.play(); });
+  A.$('#btnPrev').addEventListener('click',function(){ A.stop(); A.goto(A.cur-1); });
+  A.$('#btnFirst').addEventListener('click',function(){ A.toStart(); });
+  A.$('#btnNext').addEventListener('click',function(){ A.stop(); A.goto(A.cur+1); });
+  A.$('#rngT').addEventListener('input',function(){ A.stop(); A.goto(parseInt(this.value,10)); });
+  document.addEventListener('keydown',function(e){
+    if(!A.src) return;
+    var tg=e.target.tagName;
+    if(tg==='INPUT'&&e.target.type!=='range' || tg==='SELECT' || tg==='TEXTAREA') return;
+    if(e.key==='ArrowLeft'){ A.stop(); A.goto(A.cur-1); e.preventDefault(); }
+    else if(e.key==='ArrowRight'){ A.stop(); A.goto(A.cur+1); e.preventDefault(); }
+    else if(e.key===' '&&tg!=='BUTTON'){ playing?A.stop():A.play(); e.preventDefault(); }
+    else if(e.key==='Home'){ A.toStart(); e.preventDefault(); }
+  });
+
+  A.on('source',function(s){
+    A.show('#empty',false); A.show('#viewRow',true); A.show('#transport',true);
+    A.$('#srcName').textContent=s.name;
+    A.$('#vidTitle').textContent = s.kind==='flip' ? 'y-x図（作図の1コマ）' : 'y-x図（動画の1コマ）';
+    A.$('#vidInfo').textContent = s.kind==='flip' ? '' : (s.W+'×'+s.H+'・'+s.frames.length+'コマ');
+    fillRate();
+    V.layout();
+  });
+  A.on('frames',function(){ V.layout(); });
+  A.on('frame',V.render);
+  var rt=null;
+  window.addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(V.layout,80); });
+  A.on('panel',function(){ setTimeout(V.layout,30); });
+};
+
+})(W);
+
+/* ========== 30-yt.js ========== */
+/* =========================================================
+   y-t図（WAVE-F-20〜F-27, F-37, F-50）
+   位置線の場所の縦の画素列を、時間順に左から並べて画像にする。
+   縦の目盛りは動画と同じ。横は1コマあたり A.ppf 画素（元画像の画素）。
+   A.ytReveal を使うと、途中までだけ描く（ガイドのアニメーション用）。
+     null            … 全部
+     {upto:k, group:g} … k コマ目の手前まで。g コマごとに同じ列を使う（太い帯）
+   ========================================================= */
+(function(A){
+'use strict';
+var Y = A.yt = {};
+var cv, cvO, ctx, ctxO, wrap;
+var cols=[];            // 線ごとの列データ Uint8ClampedArray(N*H*3)
+var colsKey='';
+A.ytReveal = null;
+A.ytOverlays = [];      // function(ctx, Y)
+
+Y.outW = function(){ return Math.max(1, Math.round(A.N()*A.ppf)); };
+Y.cssScale = function(){ return A.view.s; };
+/* y-t図の座標（CSS画素）とコマ番号の換算 */
+Y.f2c = function(f){ return f*A.ppf*A.view.s; };           // コマ f の左端
+Y.c2f = function(cx){ return cx/(A.ppf*A.view.s); };
+Y.y2c = function(y){ return y*A.view.s; };
+Y.c2y = function(cy){ return cy/A.view.s; };
+
+function key(){
+  return [A.src?A.src.frames:'', A.N(), A.band, A.lines.map(function(L){return Math.round(L.x*10);}).join(',')].join('|')+'|'+(A.src&&A.src._ver||0);
+}
+var framesRef=null;
+function buildCols(){
+  var s=A.src, N=A.N(), H=s.H;
+  cols = A.lines.map(function(L){
+    var a=new Uint8ClampedArray(N*H*3);
+    for(var f=0;f<N;f++) A.column(f, L.x, A.band, a, f*H*3);
+    if(!s.light) autoGain(a);
+    return a;
+  });
+}
+
+/* 暗い背景の動画では、線が媒質の玉のふちをかすめると y-t図が暗くなる。
+   いちばん明るいあたり（上位0.5%）が白に近づくように明るさを持ち上げる（最大4倍）。 */
+function autoGain(a){
+  var hist=new Uint32Array(256), n=a.length/3, i;
+  for(i=0;i<a.length;i+=3) hist[Math.max(a[i],a[i+1],a[i+2])]++;
+  var acc=0, top=255; while(top>0 && acc<n*0.005){ acc+=hist[top]; top--; }
+  var g=Math.min(4, 235/Math.max(1,top));
+  if(g<=1.05) return;
+  for(i=0;i<a.length;i++) a[i]=a[i]*g;
+}
+
+/* 1本ならそのままの色、2本なら色をつけて重ねる（WAVE-F-13） */
+Y.renderBase = function(){
+  var s=A.src; if(!s) return;
+  if(framesRef!==s.frames){ framesRef=s.frames; colsKey=''; }
+  var k=key(); if(k!==colsKey){ buildCols(); colsKey=k; }
+  var N=A.N(), H=s.H, w=Y.outW();
+  var css=Math.round(w*A.view.s);
+  cv.width=w; cv.height=H;
+  cv.style.width=css+'px'; cv.style.height=A.view.dispH+'px';
+  var d=A.dpr(), ow=Math.min(16000, Math.round(css*d));
+  cvO.width=ow; cvO.height=Math.round(A.view.dispH*d);
+  cvO.style.width=css+'px'; cvO.style.height=A.view.dispH+'px';
+  var wrapW=A.$('#ytPane').clientWidth;
+  wrap.style.height=A.view.dispH+'px';
+
+  if(s.kind==='flip'){ renderDots(w,H,N); return; }
+  var img=ctx.createImageData(w,H), D=img.data;
+  var light=s.light, bg=light?255:10;
+  for(var i=0;i<D.length;i+=4){ D[i]=bg; D[i+1]=bg; D[i+2]=light?255:14; D[i+3]=255; }
+  var rv=A.ytReveal, upto=rv?A.clamp(rv.upto,0,N):N, group=rv&&rv.group||1;
+  if(cols.length){
+    var two=cols.length>1;
+    for(var x=0;x<w;x++){
+      var f=Math.min(N-1, Math.floor(x/A.ppf));
+      if(f>=upto) break;
+      var sf=Math.floor(f/group)*group;
+      for(var y=0;y<H;y++){
+        var p=(y*w+x)*4, o=sf*H*3+y*3;
+        if(!two){ D[p]=cols[0][o]; D[p+1]=cols[0][o+1]; D[p+2]=cols[0][o+2]; continue; }
+        var r=0,g=0,b=0;
+        for(var li=0;li<2;li++){
+          var c=cols[li], L=0.299*c[o]+0.587*c[o+1]+0.114*c[o+2], t=A.LINE_RGB[li];
+          if(light){ var dk=1-L/255; r+=dk*(255-t[0]); g+=dk*(255-t[1]); b+=dk*(255-t[2]); }
+          else { r+=L*t[0]/255; g+=L*t[1]/255; b+=L*t[2]/255; }
+        }
+        if(light){ D[p]=255-r; D[p+1]=255-g; D[p+2]=255-b; }
+        else { D[p]=r; D[p+1]=g; D[p+2]=b; }
+      }
+    }
+  }
+  ctx.putImageData(img,0,0);
+  A.$('#ytInfo').textContent = A.lines.length ? '' : '左の図をタップして線を置くと、ここに記録されます';
+  Y.renderOv();
+};
+
+/* ぱらぱら漫画：コマごとに、線の場所の赤い線の高さを点で打つ（WAVE-F-25） */
+function renderDots(w,H,N){
+  var s=A.src, sc=A.view.s;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,H);
+  if(s.rowPx){
+    for(var r=-s.rows; r<=s.rows; r++){
+      var y=s.axisPx-r*s.rowPx;
+      ctx.fillStyle = r===0 ? '#7cc4e6' : (r%5===0 ? '#cfe9f6' : '#e8f4fb');
+      ctx.fillRect(0, y-(r===0?1:0.5)/sc, w, (r===0?2:1)/sc);
+    }
+  }
+  ctx.fillStyle='#eef1f5';
+  for(var f=1;f<N;f++) ctx.fillRect(f*A.ppf-0.5/sc,0,1/sc,H);
+  var rv=A.ytReveal, upto=rv?A.clamp(rv.upto,0,N):N, rad=5.5/sc;
+  A.lines.forEach(function(L,li){
+    ctx.fillStyle=A.LINE_DARK[li]; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5/sc;
+    for(var f=0;f<upto;f++){
+      var y=Y.pointY(f,L.x); if(y==null) continue;
+      ctx.beginPath(); ctx.arc((f+0.5)*A.ppf, y, rad, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    }
+  });
+  A.$('#ytInfo').textContent = A.lines.length ? '' : '左の図をタップして線を置くと、ここに記録されます';
+  Y.renderOv();
+}
+
+/* ---------- 吸着（スマホで線や点を置きやすくする） ---------- */
+/* 動画：どの列に「動くもの」が多いか（コマ間の明るさの変化の合計）を1回だけ数えておく */
+function energy(){
+  var s=A.src; if(s._energyFor===s.frames) return s._energy;
+  var W=s.W, H=s.H, N=s.frames.length, step=Math.max(1,Math.floor(N/40)), idx=[], i, x, y, f;
+  for(f=0;f<N;f+=step) idx.push(f);
+  var mean=new Float32Array(W*H);
+  idx.forEach(function(f){ var d=s.frames[f].data; for(i=0;i<W*H;i++) mean[i]+=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2]; });
+  for(i=0;i<W*H;i++) mean[i]/=idx.length;
+  var e=new Float32Array(W);
+  idx.forEach(function(f){ var d=s.frames[f].data;
+    for(y=0;y<H;y++) for(x=0;x<W;x++){ i=y*W+x; e[x]+=Math.abs(0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2]-mean[i]); } });
+  var sm=new Float32Array(W);
+  for(x=0;x<W;x++) sm[x]=(e[Math.max(0,x-1)]+2*e[x]+e[Math.min(W-1,x+1)])/4;
+  s._energy=sm; s._energyFor=s.frames;
+  return sm;
+}
+/* 位置線の x を吸着させる：ぱらぱら漫画は方眼の縦線、動画は近くの「よく動く列」 */
+Y.snapX = function(x){
+  var s=A.src; if(!s||!A.snap) return x;
+  var tol=16/A.view.s;
+  if(s.colPx){
+    var c=A.clamp(Math.round(x/s.colPx)*s.colPx, 0, s.W-1);
+    return Math.abs(c-x)<=tol ? c : x;
+  }
+  var e=energy(), rr=Math.max(2,Math.round(Math.min(tol,8))), x0=Math.round(x), best=x0, bv=-1, sum=0, n=0;
+  for(var k=Math.max(0,x0-rr); k<=Math.min(s.W-1,x0+rr); k++){ sum+=e[k]; n++; if(e[k]>bv){ bv=e[k]; best=k; } }
+  return (n && bv>1.25*sum/n) ? best : x;
+};
+/* 列の中の「目印」の高さの候補：動画は背景と違う明るさの山、ぱらぱら漫画は赤い線 */
+Y.peaks = function(f, x){
+  var s=A.src, H=s.H, a=new Uint8ClampedArray(H*3), out=[], j;
+  if(s.yAt){ var v=s.yAt(f,x); return v==null?[]:[v]; }
+  A.column(f, x, Math.max(3,A.band), a, 0);
+  if(s.kind==='flip'){
+    var sy=0, sw=0;
+    for(j=0;j<=H;j++){
+      var rd = j<H ? a[j*3]-(a[j*3+1]+a[j*3+2])/2 : 0;
+      if(rd>60){ sy+=j*rd; sw+=rd; }
+      else if(sw>0){ out.push(sy/sw); sy=0; sw=0; }
+    }
+    return out;
+  }
+  var lum=[], srt, med, sal=[];
+  for(j=0;j<H;j++) lum.push(0.299*a[j*3]+0.587*a[j*3+1]+0.114*a[j*3+2]);
+  srt=lum.slice().sort(function(p,q){return p-q;}); med=srt[H>>1];
+  for(j=0;j<H;j++) sal.push(Math.abs((lum[Math.max(0,j-1)]+2*lum[j]+lum[Math.min(H-1,j+1)])/4-med));
+  for(j=1;j<H-1;j++){
+    if(sal[j]<=28 || sal[j]<sal[j-1] || sal[j]<sal[j+1]) continue;
+    var cy=0, cw=0;
+    for(var q=Math.max(0,j-3); q<=Math.min(H-1,j+3); q++){ var wv=Math.max(0,sal[q]-sal[j]*0.3); cy+=q*wv; cw+=wv; }
+    var py=cw>0?cy/cw:j;
+    if(!out.length || py-out[out.length-1]>4) out.push(py);
+  }
+  return out;
+};
+/* 打った点の y を、近くの目印に吸い付ける（tol は元画像の画素） */
+Y.snapY = function(f, x, y, tol){
+  if(!A.snap || !A.src) return y;
+  var best=y, bd=tol;
+  Y.peaks(f,x).forEach(function(p){ var d=Math.abs(p-y); if(d<bd){ bd=d; best=p; } });
+  return best;
+};
+
+/* 時間の目盛りとカーソル */
+Y.renderOv = function(){
+  var s=A.src; if(!s) return;
+  var d=A.dpr(), css=Math.round(Y.outW()*A.view.s), H=A.view.dispH;
+  var sc=cvO.width/Math.max(1,css);
+  ctxO.setTransform(sc,0,0,d,0,0);
+  ctxO.clearRect(0,0,css,H);
+  // 目盛り
+  ctxO.strokeStyle=s.light?'rgba(40,50,70,.55)':'rgba(200,210,225,.5)';
+  ctxO.fillStyle=s.light?'rgba(40,50,70,.85)':'rgba(220,228,240,.85)';
+  ctxO.font='11px system-ui'; ctxO.textBaseline='bottom'; ctxO.lineWidth=1;
+  if(s.unit==='T'){
+    for(var f=0;f<=A.N();f++){
+      var x=Y.f2c(f); ctxO.beginPath(); ctxO.moveTo(x,H); ctxO.lineTo(x,H-6); ctxO.stroke();
+    }
+    ctxO.textAlign='center';
+    for(var g=0;g<A.N();g++){
+      var lab = g===0?'0':(g+'T/'+s.perPeriod);
+      ctxO.fillText(lab, Y.f2c(g+0.5), H-8);
+    }
+  } else {
+    var dt=A.dtReal(), total=A.N()*dt;
+    var step = total>12?2:(total>4?1:(total>1.5?0.5:0.1));
+    ctxO.textAlign='left';
+    for(var t=0;t<=total+1e-9;t+=step){
+      var xx=Y.f2c(t/dt); ctxO.beginPath(); ctxO.moveTo(xx,H); ctxO.lineTo(xx,H-7); ctxO.stroke();
+      ctxO.fillText((Math.round(t*10)/10)+' s', xx+3, H-2);
+    }
+  }
+  A.ytOverlays.forEach(function(fn){ ctxO.save(); fn(ctxO,Y); ctxO.restore(); });
+  if(A.tool && A.tool.drawYt){ ctxO.save(); A.tool.drawYt(ctxO,Y); ctxO.restore(); }
+  // カーソル（WAVE-F-21）
+  var cx=Y.f2c(A.cur+0.5);
+  ctxO.strokeStyle=A.cursorColor || (s.light?'rgba(20,30,50,.75)':'rgba(255,255,255,.7)'); ctxO.lineWidth=A.cursorColor?1.8:1.2;
+  ctxO.setLineDash([4,3]); ctxO.beginPath(); ctxO.moveTo(cx,0); ctxO.lineTo(cx,H); ctxO.stroke(); ctxO.setLineDash([]);
+  ctxO.fillStyle=ctxO.strokeStyle; ctxO.beginPath(); ctxO.moveTo(cx-5,0); ctxO.lineTo(cx+5,0); ctxO.lineTo(cx,7); ctxO.fill();
+};
+
+/* カーソルが見えるようにスクロールする */
+Y.follow = function(f){
+  var x=Y.f2c((f==null?A.cur:f)+0.5), w=wrap.clientWidth;
+  if(x<wrap.scrollLeft+20 || x>wrap.scrollLeft+w-20) wrap.scrollLeft=Math.max(0,x-w*0.6);
+};
+
+/* 点の高さの推定：列の中で背景といちばん違う画素（赤い線があれば赤を優先） */
+Y.pointY = function(f, x){
+  var s=A.src, H=s.H, a=new Uint8ClampedArray(H*3);
+  if(s.yAt) return s.yAt(f,x);      // 生成したサンプルは高さが計算で分かる（学ぶ版）
+  A.column(f, x, Math.max(3,A.band), a, 0);
+  var red=[], lum=[], sr=0;
+  for(var y=0;y<H;y++){
+    var r=a[y*3],g=a[y*3+1],b=a[y*3+2];
+    lum.push(0.299*r+0.587*g+0.114*b);
+    var rd=r-(g+b)/2; red.push(rd); if(rd>60) sr++;
+  }
+  if(s.kind==='flip'){
+    if(!sr) return null;
+    var sy=0,sw=0; for(var i=0;i<H;i++){ if(red[i]>60){ sy+=i*red[i]; sw+=red[i]; } }
+    return sy/sw;
+  }
+  var srt=lum.slice().sort(function(p,q){return p-q;}), med=srt[H>>1];
+  var best=-1, bv=0;
+  for(var j=1;j<H-1;j++){
+    var v=Math.abs((lum[j-1]+2*lum[j]+lum[j+1])/4-med);
+    if(v>bv){bv=v;best=j;}
+  }
+  if(bv<=28) return null;
+  // まわり ±3 画素の重心で、画素より細かく求める（跡がぎざぎざにならないように）
+  var sy=0, sw=0;
+  for(var q=Math.max(0,best-3); q<=Math.min(H-1,best+3); q++){ var wv=Math.max(0,Math.abs(lum[q]-med)-bv*0.3); sy+=q*wv; sw+=wv; }
+  return sw>0 ? sy/sw : best;
+};
+
+/* 画像で保存（WAVE-F-50） */
+Y.save = function(){
+  var s=A.src; if(!s||!A.lines.length){ A.toast('先に線を置いてください'); return; }
+  var k=Math.max(1,Math.round(480/s.H)), w=Y.outW()*k, h=s.H*k, pad=26;
+  var out=A.canvas(w, h+pad), c=out.getContext('2d');
+  c.fillStyle=s.light?'#fff':'#0a0c10'; c.fillRect(0,0,w,h+pad);
+  c.imageSmoothingEnabled=(s.kind!=='flip'); c.drawImage(cv,0,0,w,h);
+  c.fillStyle=s.light?'#222':'#ddd'; c.strokeStyle=c.fillStyle; c.font='14px system-ui';
+  if(s.unit==='T'){
+    c.textAlign='center';
+    for(var g=0;g<A.N();g++) c.fillText(g===0?'0':(g+'T/'+s.perPeriod),(g+0.5)*A.ppf*k,h+18);
+  } else {
+    var dt=A.dtReal(), total=A.N()*dt, step=total>12?2:(total>4?1:0.5);
+    c.textAlign='left';
+    for(var t=0;t<=total+1e-9;t+=step){ var x=t/dt*A.ppf*k; c.fillRect(x,h,1,6); c.fillText((Math.round(t*10)/10)+' s',x+3,h+20); }
+  }
+  A.saveCanvas(out,'y-t図.png');
+};
+
+/* ---------- 操作：タップで動画をその時刻へ（WAVE-F-22） ---------- */
+var scrub=false;
+function pos(e){ var r=cvO.getBoundingClientRect(); return {cx:e.clientX-r.left, cy:e.clientY-r.top}; }
+function down(e){
+  if(!A.src) return;
+  var p=pos(e);
+  // 道具が受け取らなかった（false を返した）ときは、ふつうの操作（その時刻へ移る）にする
+  if(A.tool && A.tool.ytDown && A.tool.ytDown(p,e)!==false){ cv.setPointerCapture(e.pointerId); Y.renderOv(); return; }
+  if(A.ytLocked) return;
+  scrub=true; cv.setPointerCapture(e.pointerId);
+  A.stop(); A.goto(Math.floor(Y.c2f(p.cx)));
+}
+function move(e){
+  var p=pos(e);
+  if(A.tool && A.tool.ytMove && A.tool.ytMove(p,e)!==false){ Y.renderOv(); return; }
+  if(scrub) A.goto(Math.floor(Y.c2f(p.cx)));
+}
+function up(e){
+  if(A.tool && A.tool.ytUp){ A.tool.ytUp(pos(e),e); Y.renderOv(); }
+  scrub=false;
+}
+
+Y.init = function(){
+  cv=A.$('#cvYt'); cvO=A.$('#cvYtOv'); wrap=A.$('#ytWrap');
+  ctx=cv.getContext('2d'); ctxO=cvO.getContext('2d');
+  // 上の重ね用キャンバスは pointer-events:none。操作は下のキャンバスで受ける
+  cv.addEventListener('pointerdown',down);
+  cv.addEventListener('pointermove',move);
+  cv.addEventListener('pointerup',up);
+  cv.addEventListener('pointercancel',up);
+  A.on('source',function(){ wrap.scrollLeft=0; });
+  A.on('layout',Y.renderBase);
+  A.on('lines',Y.renderBase);
+  A.on('frame',function(){ Y.renderOv(); if(A.isPlaying()) Y.follow(); });
+};
+
+})(W);
+
+/* ========== 45-study.js ========== */
+/* =========================================================
+   y-t図を作る過程の共通部品（02-yt-animation.md、learn/01）
+   探究版の「y-t図をつくる」と学ぶ版の両方で使う。
+   - その場所だけを残す（暗くする）
+   - 打点（タップで記録して自動でコマを進める）と、予想の線
+   - 打った点を色を変えて残す（WAVE-F-29、WAVE-L-F-13）
+   - 記録のアニメーション（ペン先が右へ進む → 帯が飛んで並ぶ）
+   - 線を置き直したときに y-t図を左から描き直す（WAVE-F-28）
+   画面の文言や手順の管理は持たない（それぞれの画面が持つ）。
+   ========================================================= */
+(function(A){
+'use strict';
+var S = A.study = {
+  enabled:false,     // この部品の重ね描きと道具を使うか
+  tapMode:false,     // タップで点を打つ
+  predMode:false,    // y-t図をなぞって予想を描く
+  showMine:true,     // 自分で打った点と予想を表示する
+  dots:{},           // {コマ番号: {x, y}}
+  pred:[],           // [{f, y}]
+  trace:[], pen:null, anim:null, recorded:false,
+  adv:function(){ return 1; },   // 1回のタップで進めるコマ数
+  onDot:null,        // 点を打ったあとに呼ぶ
+  onWrap:null        // 最後のコマまで打って最初にもどったときに呼ぶ
+};
+A.dim = 0;
+S.PEN='#6fe3c1';
+S.MINE='#ff6fb5';    // 自分で打った点（y-x図・y-t図の両方で同じ色）
+
+function reduceMotion(){ return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+/* ---------- その場所だけを残す ---------- */
+var dimTarget=0, dimRaf=null;
+S.setDim = function(on){
+  dimTarget=on?1:0;
+  if(reduceMotion()){ A.dim=dimTarget; A.view.renderOv(); return; }
+  if(dimRaf) return;
+  (function step(){
+    var d=dimTarget-A.dim;
+    if(Math.abs(d)<0.02){ A.dim=dimTarget; dimRaf=null; A.view.renderOv(); return; }
+    A.dim+=d*0.12; A.view.renderOv(); dimRaf=requestAnimationFrame(step);
+  })();
+};
+S.dimOn = function(){ return !!dimTarget; };
+
+/* ---------- 打点と予想の道具 ---------- */
+var predDrawing=false;
+S.tool = {
+  kind:'study',
+  vidDown:function(p){
+    if(!S.tapMode || !A.lines.length) return false;
+    // 近くの目印（玉・赤い線）に吸い付ける
+    S.dots[A.cur]={x:A.lines[0].x, y:A.yt.snapY(A.cur, A.lines[0].x, p.y, 36/A.view.s)};
+    if(S.onDot) S.onDot();
+    if(A.cur>=A.N()-1){
+      A.toStart();
+      if(S.onWrap) S.onWrap(); else A.toast('最後のコマまで打ちました。最初のコマにもどります');
+    } else {
+      A.goto(Math.min(A.N()-1, A.cur+S.adv()));
+      A.yt.follow();
+    }
+    A.yt.renderOv();
+  },
+  ytDown:function(p){
+    if(!S.predMode) return false;
+    predDrawing=true;
+    addPred(p);
+  },
+  ytMove:function(p){ if(!predDrawing) return false; addPred(p); },
+  ytUp:function(){ predDrawing=false; },
+  drawVid:function(ctx,V){ drawMine(ctx,V); }
+};
+function addPred(p){
+  var f=A.yt.c2f(p.cx)-0.5, y=A.yt.c2y(p.cy);
+  // 時間が後戻りする点は捨てる（左から右へなぞる）
+  var last=S.pred[S.pred.length-1];
+  if(last && f<last.f-0.2) return;
+  S.pred.push({f:f,y:y});
+}
+S.dotCount = function(){ return Object.keys(S.dots).length; };
+/* 1つもどる：直前に打った点を消して、そのコマへもどる */
+S.undoDot = function(){
+  var ks=Object.keys(S.dots).map(Number).sort(function(a,b){return a-b;});
+  if(!ks.length) return;
+  var k=ks[ks.length-1];
+  delete S.dots[k];
+  A.stop(); A.goto(k); A.yt.follow();
+  A.yt.renderOv(); A.view.renderOv();
+};
+S.clearMine = function(){ S.dots={}; S.pred=[]; A.yt.renderOv(); A.view.renderOv(); };
+
+/* ---------- 重ね描き ---------- */
+/* 自分で打った点：そのコマを表示しているときは、どの手順でも y-x図に色を変えて残す */
+function drawMine(ctx,V){
+  if(!S.enabled || !S.showMine) return;
+  var d=S.dots[A.cur]; if(!d) return;
+  var x=V.sx2c(d.x), y=V.sy2c(d.y);
+  ctx.fillStyle=S.MINE; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.arc(x,y,5.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle=S.MINE; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(x,y,10,0,Math.PI*2); ctx.stroke();
+}
+function drawVidOv(ctx,V){
+  if(!S.enabled) return;
+  if(A.tool!==S.tool) drawMine(ctx,V);
+  if(!S.pen || !A.lines.length) return;
+  var L=A.lines[0], x=V.sx2c(L.x), y=S.pen.y==null?null:V.sy2c(S.pen.y);
+  if(y==null) return;
+  ctx.strokeStyle=S.PEN; ctx.lineWidth=1.5; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(V.cssW,y); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle=S.PEN; ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fill();
+}
+function drawYtOv(ctx,Y){
+  if(!S.enabled) return;
+  // 予想
+  if(S.showMine && S.pred.length>1){
+    ctx.strokeStyle=S.PEN; ctx.globalAlpha=0.9; ctx.lineWidth=2.5; ctx.setLineDash([7,5]);
+    ctx.beginPath();
+    S.pred.forEach(function(q,i){ var x=Y.f2c(q.f+0.5), y=Y.y2c(q.y); if(i)ctx.lineTo(x,y); else ctx.moveTo(x,y); });
+    ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+  }
+  // 打った点（いま表示しているコマの点は輪で強調）
+  if(S.showMine){
+    Object.keys(S.dots).forEach(function(k){
+      var x=Y.f2c(+k+0.5), y=Y.y2c(S.dots[k].y);
+      ctx.fillStyle=S.MINE; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(x,y,4.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      if(+k===A.cur){ ctx.strokeStyle=S.MINE; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,9,0,Math.PI*2); ctx.stroke(); }
+    });
+  }
+  // ペンの跡とガイド線
+  if(S.trace.length && A.src.kind==='flip'){
+    // ぱらぱら漫画は点で記録する
+    ctx.fillStyle=S.PEN; ctx.strokeStyle='#1b2a44'; ctx.lineWidth=1.2;
+    S.trace.forEach(function(q){ if(q.y==null) return; ctx.beginPath(); ctx.arc(Y.f2c(q.f+0.5),Y.y2c(q.y),5,0,Math.PI*2); ctx.fill(); ctx.stroke(); });
+  } else if(S.trace.length>1){
+    ctx.strokeStyle=A.src.light?'#1b2a44':'#ffffff'; ctx.lineWidth=2; ctx.globalAlpha=0.85; ctx.beginPath();
+    var started=false;
+    S.trace.forEach(function(q){
+      if(q.y==null){ started=false; return; }
+      var x=Y.f2c(q.f+0.5), y=Y.y2c(q.y);
+      if(started) ctx.lineTo(x,y); else { ctx.moveTo(x,y); started=true; }
+    });
+    ctx.stroke(); ctx.globalAlpha=1;
+  }
+  if(S.pen && S.pen.y!=null){
+    var px=Y.f2c(S.pen.f+0.5), py=Y.y2c(S.pen.y), x0=A.$('#ytWrap').scrollLeft;
+    ctx.strokeStyle=S.PEN; ctx.lineWidth=1.5; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(x0,py); ctx.lineTo(px,py); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=S.PEN; ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px-9,py-5); ctx.lineTo(px-9,py+5); ctx.fill();
+  }
+}
+
+/* ---------- 記録のアニメーション ---------- */
+/* speed: 'slow' | 'normal' | 'fast' */
+function speedOf(v){
+  var flip=A.src.unit==='T';
+  var map=flip?{slow:1,normal:2,fast:4}:{slow:8,normal:16,fast:32};
+  return {fps:map[v||'normal'], k:{slow:1.6,normal:1,fast:0.5}[v||'normal']};
+}
+function stripCanvas(f, x, bw){
+  var s=A.src, w=Math.max(2,Math.round(bw)), x0=A.clamp(Math.round(x-w/2),0,s.W-w);
+  var c=A.canvas(w,s.H), cx=c.getContext('2d');
+  cx.putImageData(s.frames[f], -x0, 0, x0, 0, w, s.H);
+  return c;
+}
+function fly(f, group, ms, tok){
+  return new Promise(function(res){
+    if(tok.cancel){ res(); return; }
+    var L=A.lines[0], V=A.view;
+    A.yt.follow(f+group/2);
+    var vr=A.$('#cvVid').getBoundingClientRect(), yr=A.$('#cvYt').getBoundingClientRect();
+    var bw=Math.max(4,A.band+2), c=stripCanvas(f,L.x,bw);
+    var w0=bw*V.s, h=V.dispH;
+    var sx=vr.left+V.sx2c(L.x)-w0/2, sy=vr.top;
+    var w1=Math.max(2,group*A.ppf*V.s), ex=yr.left+A.yt.f2c(f), ey=yr.top;
+    c.style.cssText='position:fixed;left:'+sx+'px;top:'+sy+'px;width:'+w0+'px;height:'+h+'px;z-index:30;pointer-events:none;box-shadow:0 0 0 1px '+S.PEN+';transform-origin:0 0';
+    c.dataset.studyFly='1';
+    document.body.appendChild(c);
+    var anim=c.animate([
+      {transform:'translate(0,0) scaleX(1)'},
+      {transform:'translate(0,-14px) scaleX(1)',offset:0.25},
+      {transform:'translate('+(ex-sx)+'px,'+(ey-sy)+'px) scaleX('+(w1/w0)+')'}
+    ],{duration:reduceMotion()?1:ms,easing:'ease-in-out',fill:'forwards'});
+    anim.onfinish=function(){ c.remove(); res(); };
+    anim.oncancel=function(){ c.remove(); res(); };
+  });
+}
+/* 記録する。最後まで進んだら true、取り消されたら false を返す */
+S.record = async function(speed){
+  if(!A.lines.length) return false;
+  S.cancel();
+  A.stop();
+  var tok=S.anim={cancel:false};
+  var N=A.N(), L=A.lines[0], sp=speedOf(speed);
+  // 段階2：ペンで跡を残す
+  S.trace=[]; A.ytReveal={upto:0,group:1}; A.yt.renderBase();
+  for(var f=0;f<N;f++){
+    if(tok.cancel) return false;
+    var y=A.yt.pointY(f,L.x);
+    S.pen={f:f,y:y}; S.trace.push({f:f,y:y});
+    A.goto(f); A.yt.follow(f); A.view.renderOv(); A.yt.renderOv();
+    await A.sleep(1000/sp.fps);
+  }
+  S.pen=null; A.view.renderOv();
+  await A.sleep(400*sp.k);
+  // 段階3：線の場所の帯を切り取って並べる（最初は太く、だんだん細く速く）
+  var flip=A.src.unit==='T', group=flip?1:5, nSlow=flip?N:Math.min(8,Math.ceil(N/group));
+  for(var g=0;g<nSlow;g++){
+    if(tok.cancel) return false;
+    var ff=g*group; if(ff>=N) break;
+    A.goto(ff);
+    var ms=(g<3?900:(g<6?500:300))*sp.k*(flip?1.4:1);
+    await fly(ff, Math.min(group,N-ff), ms, tok);
+    if(tok.cancel) return false;
+    A.ytReveal={upto:Math.min(N,(g+1)*group), group:group}; A.yt.renderBase();
+  }
+  var done=Math.min(N,nSlow*group), stepK=Math.max(1,Math.round(N/60));
+  for(var k=done;k<=N;k+=stepK){
+    if(tok.cancel) return false;
+    A.ytReveal={upto:k, group:1}; A.goto(Math.min(N-1,k)); A.yt.follow(k); A.yt.renderBase();
+    await A.sleep(28*sp.k);
+  }
+  S.finish();
+  return true;
+};
+/* 記録を終える（「最後までとばす」でも使う）。1つの作業が終わったら最初のコマにもどる */
+S.finish = function(){
+  S.cancel();
+  S.trace=[];
+  A.ytReveal=null; A.yt.renderBase();
+  S.recorded=true;
+  A.toStart();
+};
+S.busy = function(){ return !!S.anim; };
+S.cancel = function(){
+  if(S.anim){ S.anim.cancel=true; S.anim=null; }
+  A.$$('canvas[data-study-fly]').forEach(function(c){ c.remove(); });
+  S.pen=null;
+  if(sweepTok){ sweepTok.cancel=true; sweepTok=null; }
+};
+
+/* 線を置き直したら、その場所の y-t図を左から描く（約0.9秒） */
+var sweepTok=null;
+S.sweep = function(onDone){
+  if(sweepTok) sweepTok.cancel=true;
+  var tok=sweepTok={cancel:false}, N=A.N(), t0=performance.now();
+  var dur=reduceMotion() ? 1 : 900;
+  var w=A.$('#ytWrap'); w.scrollLeft=0;
+  (function step(now){
+    if(tok.cancel) return;
+    var k=Math.min(N, Math.ceil(N*(now-t0)/dur));
+    A.ytReveal={upto:k, group:1}; A.yt.renderBase(); A.yt.follow(Math.max(0,k-1));
+    if(k<N) requestAnimationFrame(step);
+    else { A.ytReveal=null; A.yt.renderBase(); sweepTok=null; if(onDone) onDone(); }
+  })(t0);
+};
+S.sweeping = function(){ return !!sweepTok; };
+
+S.reset = function(){
+  S.cancel();
+  S.dots={}; S.pred=[]; S.trace=[]; S.recorded=false; S.predMode=false; S.tapMode=false;
+  S.showMine=true;
+  dimTarget=0; A.dim=0;
+};
+
+S.init = function(){
+  A.vidOverlays.push(drawVidOv);
+  A.ytOverlays.push(drawYtOv);
+};
+
+})(W);
+
+/* ========== 10-gen.js ========== */
+/* =========================================================
+   学ぶ版のサンプル（learn/01 §1）
+   見た目は探究版のサンプルと同じ（暗い背景に、糸でつながった明るい玉の列）。
+   玉は横 10 画素ごと（= 2 cm）に並べ、位置線はその列に吸い付く（colPx）。
+   高さは計算で分かるので、src.yAt(f, x) で返す（点の推定や吸着に使う）。
+   ========================================================= */
+(function(A){
+'use strict';
+var G = A.gen = {};
+var WID=320, HEI=180, FPS=30, PXM=500;   // 10 画素 = 2 cm、横 320 画素 = 64 cm
+G.FPS=FPS; G.PXM=PXM; G.W=WID; G.H=HEI; G.Y0=HEI/2;
+G.BALLS=[]; for(var bx=10; bx<WID; bx+=10) G.BALLS.push(bx);
+G.cm = function(px){ return px*100/PXM; };
+
+function smooth(e){ e=A.clamp(e,0,1); return e*e*(3-2*e); }
+
+/* fn(x, t) は上向きを正とした変位（画素） */
+function render(fn, n, look){
+  var cv=A.canvas(WID,HEI), ctx=cv.getContext('2d',{willReadFrequently:true}), frames=[], y0=G.Y0;
+  var noise=null;
+  if(look==='real'){
+    noise=A.canvas(WID,HEI); var nc=noise.getContext('2d'), im=nc.createImageData(WID,HEI);
+    for(var i=0;i<im.data.length;i+=4){ var v=Math.random()*26; im.data[i]=v; im.data[i+1]=v; im.data[i+2]=v*1.1; im.data[i+3]=255; }
+    nc.putImageData(im,0,0);
+  }
+  for(var f=0;f<n;f++){
+    var t=f/FPS;
+    if(look==='real'){
+      // 仮の実写：ウェーブマシンのような棒と、先端の色シール
+      ctx.drawImage(noise,0,0);
+      ctx.fillStyle='rgba(40,44,52,.9)'; ctx.fillRect(0,y0-2,WID,4);
+      ctx.strokeStyle='rgba(170,175,185,.55)'; ctx.lineWidth=1.4;
+      G.BALLS.forEach(function(bx){ var y=y0-fn(bx,t); ctx.beginPath(); ctx.moveTo(bx-3,y0+(y-y0)*0.15); ctx.lineTo(bx,y); ctx.stroke(); });
+      ctx.fillStyle='#f2c230';
+      G.BALLS.forEach(function(bx){ ctx.beginPath(); ctx.arc(bx+(Math.random()-0.5)*0.4, y0-fn(bx,t), 3, 0, Math.PI*2); ctx.fill(); });
+    } else {
+      ctx.fillStyle='#07090d'; ctx.fillRect(0,0,WID,HEI);
+      ctx.fillStyle='#161b24'; ctx.fillRect(0,HEI-14,WID,14);
+      ctx.strokeStyle='rgba(150,160,178,.55)'; ctx.lineWidth=1.2; ctx.beginPath();
+      for(var x=0;x<=WID;x+=2){ var y=y0-fn(x,t); if(x===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+      ctx.stroke();
+      ctx.fillStyle='#f3f6fb';
+      G.BALLS.forEach(function(bx){ ctx.beginPath(); ctx.arc(bx,y0-fn(bx,t),2.8,0,Math.PI*2); ctx.fill(); });
+    }
+    frames.push(ctx.getImageData(0,0,WID,HEI));
+  }
+  return frames;
+}
+
+/* 正弦波：右向き dir=+1、左向き dir=-1。t=0 の形は向きによらず同じ（learn/01 ステップ6） */
+var LAM=160, T=2, AMP=26;
+G.LAM=LAM; G.T=T; G.AMP=AMP;
+function sine(dir){ return function(x,t){ return AMP*Math.sin(2*Math.PI*(x/LAM - dir*t/T)); }; }
+/* 非対称パルス（前が急で後ろがなだらか）。右へ進む */
+var VP=70;
+G.VP=VP;
+function pulse(x,t){
+  var rise=14, tail=90, u=(VP*t-10)-x;
+  if(u<0) return 0;
+  if(u<rise) return 40*Math.sin(Math.PI/2*u/rise);
+  if(u<rise+tail) return 40*(1-smooth((u-rise)/tail));
+  return 0;
+}
+
+var DEFS = {
+  right:{ name:'右へ進む波', fn:sine(1),  dur:2*T, v:LAM/T },
+  left: { name:'左へ進む波', fn:sine(-1), dur:2*T, v:LAM/T },
+  pulse:{ name:'1つだけ伝わる山', fn:pulse, dur:6.5, v:VP },
+  fake: { name:'実写（仮の素材）', fn:sine(1), dur:2*T, v:LAM/T, look:'real' }
+};
+G.def = function(id){ return DEFS[id]; };
+
+/* サンプルを作って開く。同じものは作り直さない */
+var cache={};
+G.open = function(id){
+  var d=DEFS[id];
+  if(!cache[id]) cache[id]=render(d.fn, Math.round(d.dur*FPS), d.look);
+  var src={kind:'sample', id:id, name:d.name, W:WID, H:HEI, frames:cache[id], times:null, fps:FPS,
+    slow:1, pxPerM:PXM, light:false, unit:'s', v:d.v/PXM, colPx:10, fn:d.fn,
+    yAt:function(f,x){ return G.Y0 - d.fn(x, f/FPS); }};
+  if(d.look==='real') src.yAt=null;      // 実写の見た目のものは画像から読む
+  A.setSource(src);
+  return src;
+};
+
+/* 位置 x の玉が、コマ f で上向きにどれだけずれているか（画素） */
+G.disp = function(f, x){ var s=A.src; return s&&s.fn ? s.fn(x, f/FPS) : 0; };
+
+/* ---------- 実写（samples/real-wave.mp4、WAVE-L-F-50） ---------- */
+/* 置いてあれば取り込む。なければ null を返す（そのときは仮の素材を使う） */
+G.loadReal = async function(onProg){
+  var url='../samples/real-wave.mp4', meta={};
+  try{
+    var r=await fetch(url); if(!r.ok) return null;
+    var blob=await r.blob();
+    try{ var m=await fetch('../samples/real-wave.json'); if(m.ok) meta=await m.json(); }catch(e){}
+    return await grab(URL.createObjectURL(blob), meta, onProg);
+  }catch(e){ return null; }
+};
+function grab(url, meta, onProg){
+  return new Promise(function(resolve){
+    var v=document.createElement('video');
+    v.muted=true; v.playsInline=true; v.preload='auto'; v.src=url;
+    v.addEventListener('error',function(){ resolve(null); });
+    v.addEventListener('loadeddata',async function(){
+      var vw=v.videoWidth, vh=v.videoHeight, w=320, h=Math.round(320*vh/vw/2)*2;
+      var cv=A.canvas(w,h), ctx=cv.getContext('2d',{willReadFrequently:true});
+      var frames=[], times=[], maxF=Math.min(240, Math.round((meta.maxSeconds||6)*60));
+      var dur=Math.min(v.duration||6, meta.maxSeconds||6);
+      function take(t){ ctx.drawImage(v,0,0,w,h); frames.push(ctx.getImageData(0,0,w,h)); times.push(t); if(onProg) onProg(t/dur); }
+      if('requestVideoFrameCallback' in HTMLVideoElement.prototype){
+        v.playbackRate=0.5;
+        await new Promise(function(done){
+          function cb(now, md){
+            if(md.mediaTime>dur || frames.length>=maxF){ v.pause(); done(); return; }
+            take(md.mediaTime); v.requestVideoFrameCallback(cb);
+          }
+          v.requestVideoFrameCallback(cb);
+          v.addEventListener('ended',function(){ done(); },{once:true});
+          v.play().catch(function(){ done(); });
+        });
+      } else {
+        var fps=meta.fps||30;
+        for(var t=0;t<dur && frames.length<maxF;t+=1/fps){
+          await new Promise(function(ok){ v.addEventListener('seeked',ok,{once:true}); v.currentTime=t; });
+          take(t);
+        }
+      }
+      if(frames.length<10){ resolve(null); return; }
+      var dts=[]; for(var i=1;i<times.length;i++) dts.push(times[i]-times[i-1]);
+      dts.sort(function(a,b){return a-b;});
+      var fps2=meta.fps || Math.round(1/(dts[dts.length>>1]||1/30));
+      resolve({kind:'video', id:'real', name:'実写：ウェーブマシン', W:w, H:h, frames:frames, times:times, fps:fps2,
+        slow:meta.slow||1, pxPerM: meta.pxPerM ? meta.pxPerM*w/(meta.width||w) : null, light:A.isLight(frames[0]), unit:'s'});
+    },{once:true});
+  });
+}
+
+})(W);
+
+/* ========== 20-labels.js ========== */
+/* =========================================================
+   数字の見出しと目盛り（learn/04-screen.md §2〜§3、WAVE-L-F-21〜F-24）
+   場所 x は青、時刻 t はオレンジ。
+   y-x図の見出しに「t = …」、y-t図の見出しに「x = …」を大きく出す。
+   それぞれの見出しが、相手のグラフの横軸の量になる。
+   ========================================================= */
+(function(A){
+'use strict';
+var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null};
+var XCOL='#5aa9ff', TCOL='#ff8a3d', MINE='#ff6fb5';
+
+/* 学ぶ版では、2本目の線を紫にする（オレンジは時刻 t に使うため） */
+A.LINE_COLORS[1]='#b58cff'; A.LINE_RGB[1]=[181,140,255]; A.LINE_DARK[1]='#7c4fe0';
+A.cursorColor = TCOL;
+
+function cmOf(px){ var s=A.src; return (s&&s.pxPerM) ? px*100/s.pxPerM : null; }
+L.xText = function(px){
+  var c=cmOf(px);
+  return c==null ? 'x：線の場所' : ('x = '+(Math.round(c*10)/10)+' cm');
+};
+L.tText = function(f){ return 't = '+A.timeOf(f).toFixed(2)+' s'; };
+
+/* 見出しの更新 */
+function heads(){
+  var s=A.src; if(!s) return;
+  A.$('#hdT').textContent = L.tText(A.cur);
+  A.show('#hdT', L.showT); A.show('#hdTsub', L.showT);
+  var parts=A.lines.map(function(l){ return L.xText(l.x); });
+  var hx=A.$('#hdX');
+  if(parts.length>1){
+    hx.innerHTML='<span style="color:'+XCOL+'">'+parts[0]+'</span> <span class="mut small">と</span> <span style="color:'+A.LINE_COLORS[1]+'">'+parts[1]+'</span>';
+  } else hx.textContent = parts[0] || 'x = — cm';
+  A.$('#hdXbox').classList.toggle('off', !L.showX);
+}
+L.refresh = function(){ heads(); A.view.renderOv(); A.yt.renderOv(); };
+
+/* ---------- y-x図：x の目盛り、位置線の足元の x、選んだ玉、進む向きの矢印 ---------- */
+function drawVid(ctx, V){
+  var s=A.src; if(!s) return;
+  var H=V.dispH;
+  // x の目盛り（10 cm ごと）
+  if(s.pxPerM){
+    var step=s.pxPerM*0.1;
+    ctx.strokeStyle='rgba(150,190,240,.55)'; ctx.fillStyle='rgba(170,205,245,.85)'; ctx.lineWidth=1;
+    ctx.font='10px system-ui'; ctx.textAlign='left'; ctx.textBaseline='bottom';
+    for(var x=0, k=0; x<=s.W; x+=step, k++){
+      var cx=V.sx2c(x); if(cx<0||cx>V.cssW) continue;
+      ctx.beginPath(); ctx.moveTo(cx,H); ctx.lineTo(cx,H-6); ctx.stroke();
+      if(k>0) ctx.fillText((k*10)+' cm', cx+2, H-1);
+    }
+  }
+  // 位置線の足元に x
+  A.lines.forEach(function(l,i){
+    if(i>0 && !L.showX) return;
+    var cx=V.sx2c(l.x), txt=L.xText(l.x);
+    ctx.font='bold 12px system-ui'; var w=ctx.measureText(txt).width+10;
+    var bx=A.clamp(cx-w/2, 2, V.cssW-w-2), by=H-40;
+    ctx.fillStyle='rgba(6,18,31,.85)'; ctx.fillRect(bx,by,w,18);
+    ctx.fillStyle=i?A.LINE_COLORS[1]:XCOL; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(txt, bx+w/2, by+9.5);
+  });
+  // 選んだ玉（ステップ0・1）と、その玉が通った場所
+  if(L.ball!=null && s.fn){
+    var g=A.gen;
+    if(L.trail){
+      ctx.fillStyle='rgba(255,111,181,.55)';
+      for(var f=0; f<A.N(); f++){ ctx.beginPath(); ctx.arc(V.sx2c(L.ball), V.sy2c(g.Y0-g.disp(f,L.ball)), 2.2, 0, Math.PI*2); ctx.fill(); }
+    }
+    var by2=V.sy2c(g.Y0-g.disp(A.cur,L.ball)), bx2=V.sx2c(L.ball);
+    ctx.fillStyle=MINE; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(bx2,by2,6,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  }
+  // 進む向きの矢印（ステップ6）
+  if(L.arrow){
+    var ax=V.cssW/2, ay=18, len=60*L.arrow;
+    ctx.strokeStyle='#e9edf3'; ctx.fillStyle='#e9edf3'; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(ax-len/2,ay); ctx.lineTo(ax+len/2,ay); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax+len/2,ay); ctx.lineTo(ax+len/2-10*L.arrow,ay-6); ctx.lineTo(ax+len/2-10*L.arrow,ay+6); ctx.fill();
+    ctx.font='12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(L.arrow>0?'右へ進む波':'左へ進む波', ax, ay+9);
+  }
+}
+
+/* ---------- y-t図：カーソルの上の t、★印 ---------- */
+function drawYt(ctx, Y){
+  var s=A.src; if(!s) return;
+  if(L.star){
+    var x=Y.f2c(L.star.f+0.5), y=Y.y2c(L.star.y);
+    ctx.fillStyle=TCOL; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+    star(ctx,x,y,9); ctx.fill(); ctx.stroke();
+  }
+  var cx=Y.f2c(A.cur+0.5), txt=L.tText(A.cur);
+  ctx.font='bold 12px system-ui'; var w=ctx.measureText(txt).width+10;
+  var bx=Math.max(A.$('#ytWrap').scrollLeft+2, cx-w/2);
+  ctx.fillStyle='rgba(6,18,31,.85)'; ctx.fillRect(bx,10,w,18);
+  ctx.fillStyle=TCOL; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,bx+w/2,19.5);
+}
+function star(ctx,x,y,r){
+  ctx.beginPath();
+  for(var i=0;i<10;i++){ var a=-Math.PI/2+i*Math.PI/5, rr=i%2?r*0.45:r; ctx.lineTo(x+rr*Math.cos(a), y+rr*Math.sin(a)); }
+  ctx.closePath();
+}
+
+L.init = function(){
+  A.vidOverlays.push(drawVid);
+  A.ytOverlays.push(drawYt);
+  A.on('frame',heads);
+  A.on('lines',heads);
+  A.on('source',heads);
+};
+
+})(W);
+
+/* ========== 30-part1.js ========== */
+/* =========================================================
+   第1部「横波」ステップ0〜8（learn/01-part1-transverse.md、WAVE-L-F-10〜F-15）
+   どのステップも「問い → 操作 → 確かめる」。画面の文言は問いと操作の指示だけにし、結論は言わない。
+   打点・予想・記録は共通部品 A.study を使う。
+   ========================================================= */
+(function(A){
+'use strict';
+var S=A.study, L=A.labels, G=A.gen;
+var P = A.part1 = {step:0, reached:0};
+var NAMES=['1つの玉を追う','その場所だけを残す','点を打って予想する','記録して比べる','y-t図から y-x図へ','2か所を比べる','向きの違う波','形がちがう山','実写でやってみる'];
+var ADV=5;            // ステップ2で1回のタップで進めるコマ数（1周期60コマを12回で打つ、WAVE-L-Q-02）
+var st={};            // ステップごとの答えの記録
+
+function body(html){ A.$('#lBody').innerHTML=html; }
+function q(text, choices, id){
+  return '<div class="q"><b>'+text+'</b><div class="choices" id="'+id+'">'+
+    choices.map(function(c,i){ return '<button class="btn sm" data-i="'+i+'">'+c+'</button>'; }).join('')+'</div></div>';
+}
+function onChoice(id, fn){
+  A.$$('#'+id+' button').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(b.parentNode.dataset.done) return;
+      fn(+b.dataset.i, b);
+    });
+  });
+}
+function mark(id, pick, correct){
+  var box=A.$('#'+id); box.dataset.done='1';
+  A.$$('button',box).forEach(function(b){
+    var i=+b.dataset.i;
+    if(i===pick) b.classList.add(i===correct||correct==null?'ok':'ng');
+    else if(i===correct && pick!==correct) b.classList.add('ok');
+    b.disabled = i!==pick && i!==correct;
+  });
+}
+function result(html){ var r=A.$('#lRes'); if(r) r.innerHTML=html; }
+
+/* ---------- 共通の道具：ステップごとに y-x図・y-t図のタップの意味を変える ---------- */
+var mode={vid:null, yt:null};       // function(p) を入れる。false を返すとふつうの操作（位置線の移動・時刻の移動）
+var tool = {
+  kind:'learn',
+  vidDown:function(p,e){ if(S.tapMode) return S.tool.vidDown(p,e); return mode.vid ? mode.vid(p) : undefined; },
+  ytDown:function(p,e){ if(S.predMode) return S.tool.ytDown(p,e); return mode.yt ? mode.yt(p) : false; },
+  ytMove:function(p,e){ return S.tool.ytMove(p,e); },
+  ytUp:function(p,e){ S.tool.ytUp(p,e); }
+};
+
+function showYt(on){ A.$('#ytPane').classList.toggle('off',!on); }
+function transport(on){ A.show('#transport',on); }
+function setLine(x){ A.lines=[{x:x}]; A.emit('lines'); }
+function ensure(id){ if(!A.src || A.src.id!==id){ G.open(id); S.reset(); S.enabled=true; return true; } return false; }
+function nearestBall(x){ var b=G.BALLS[0]; G.BALLS.forEach(function(v){ if(Math.abs(v-x)<Math.abs(b-x)) b=v; }); return b; }
+/* 線の場所が t=0 のあと最初に山（いちばん上）になるコマ */
+function firstCrest(x, from){
+  var N=A.N(), best=-1;
+  for(var f=Math.max(1,from||0); f<N-1; f++){
+    var a=G.disp(f-1,x), b=G.disp(f,x), c=G.disp(f+1,x);
+    if(b>=a && b>c && b>G.AMP*0.8){ best=f; break; }
+  }
+  return best;
+}
+
+/* ---------- 画面 ---------- */
+function setNav(ok){
+  A.$('#lNext').disabled = !ok || S.busy();
+  A.$('#lBack').disabled = P.step<=0 || S.busy();
+  A.$('#lNext').textContent = P.step===8 ? 'メニューへ' : '次へ';
+  if(ok) P.reached=Math.max(P.reached, P.step+1);
+  A.$$('#lSteps li').forEach(function(li){
+    var n=+li.dataset.step;
+    li.classList.toggle('on', n===P.step);
+    li.classList.toggle('done', n!==P.step && n<P.reached);
+  });
+}
+function okNow(){
+  var k=P.step, s=st[k]||{};
+  if(k===0) return s.answered;
+  if(k===1) return s.dimmed;
+  if(k===2) return S.pred.length>1 || S.dotCount()>=Math.floor(A.N()/ADV);
+  if(k===3) return S.recorded;
+  if(k===4) return s.answered;
+  if(k===5) return s.answered;
+  if(k===6) return s.r && s.l;
+  if(k===7) return s.recorded;
+  return true;
+}
+function nav(){ setNav(okNow()); }
+
+/* ---------- 各ステップ ---------- */
+var STEPS=[];
+
+/* 0：1つの玉を追う */
+STEPS[0]=function(){
+  ensure('right'); A.lines=[]; A.emit('lines');
+  L.showT=true; L.showX=false; L.ball=st[0]&&st[0].ball; L.trail=!!(st[0]&&st[0].answered); L.arrow=0;
+  showYt(false); transport(true);
+  A.maxLines=1;
+  mode.vid=function(p){
+    var b=nearestBall(p.x);
+    if(Math.abs(A.view.sx2c(b)-A.view.sx2c(p.x))>24) return true;
+    st[0]=st[0]||{}; st[0].ball=b; L.ball=b; A.view.renderOv(); draw();
+    return true;
+  };
+  function draw(){
+    var s=st[0]||{};
+    body('<p>玉を1つ選んでタップしましょう。選んだ玉に色が付きます。</p>'+
+      '<p>▶ で再生して、その玉を目で追いましょう。</p>'+
+      (s.ball!=null ? q('選んだ玉は、右へ進んでいきましたか？',['進んでいった','進んでいない'],'c0') : '')+
+      '<div class="result" id="lRes"></div>');
+    if(s.ball!=null){
+      if(s.answered){ mark('c0',s.pick,null); res(); }
+      onChoice('c0',function(i){
+        s.answered=true; s.pick=i; mark('c0',i,null);
+        L.trail=true; A.view.renderOv(); res(); nav();
+      });
+    }
+    nav();
+  }
+  function res(){ result('選んだ玉が通った場所を、すべて重ねて表示しました。<br>あなたの答え：'+(st[0].pick?'進んでいない':'進んでいった')); }
+  draw();
+};
+
+/* 1：その場所だけを残す */
+STEPS[1]=function(){
+  ensure('right');
+  var s=st[1]=st[1]||{};
+  var b=(st[0]&&st[0].ball)||G.BALLS[11];
+  setLine(b); L.ball=b; L.trail=false; L.showX=false; L.arrow=0;
+  showYt(false); transport(true);
+  mode.vid=function(){ return true; };       // 線は動かさない
+  body('<p>選んだ玉の場所に、縦の線を置きました。</p>'+
+    '<p>「その場所だけを残す」を押して、▶ で再生しましょう。</p>'+
+    '<button class="btn" id="lDim"></button>');
+  var btn=A.$('#lDim');
+  var lab=function(){ btn.textContent=S.dimOn()?'全体を見る':'その場所だけを残す'; };
+  lab();
+  btn.addEventListener('click',function(){ S.setDim(!S.dimOn()); lab(); s.dimmed=true; nav(); });
+  nav();
+};
+
+/* 2：点を打って予想する */
+STEPS[2]=function(){
+  ensure('right');
+  if(!A.lines.length) setLine((st[0]&&st[0].ball)||G.BALLS[11]);
+  L.ball=null; L.showX=true; L.arrow=0;
+  showYt(true); transport(false);
+  S.tapMode=true; S.adv=function(){ return ADV; };
+  A.ytLocked=true;
+  if(!S.recorded) A.ytReveal={upto:0};
+  mode.vid=null;
+  S.onDot=function(){ counts(); nav(); };
+  S.onWrap=function(){ A.toast('最後まで打ちました。最初のコマにもどります'); };
+  body('<p>線の上で、玉がある高さを、左の<b>y-x図</b>でタップしましょう。タップすると右の<b>y-t図</b>に点が打たれて、少し先のコマへ進みます。</p>'+
+    '<p class="small">打った点：<b id="lDotN">0</b> 個</p>'+
+    '<div class="row"><button class="btn sm" id="lUndo">1つもどる</button></div>'+
+    '<div class="q"><b>何点か打ったら、続きを予想しましょう。</b><div class="row"><button class="btn" id="lPred">続きを予想して描く</button></div>'+
+    '<p class="mut small" id="lPredHint"></p></div>');
+  A.$('#lUndo').addEventListener('click',function(){ S.undoDot(); counts(); nav(); });
+  A.$('#lPred').addEventListener('click',function(){
+    S.predMode=!S.predMode; this.classList.toggle('on',S.predMode);
+    A.$('#lPredHint').textContent = S.predMode ? '右の y-t図の上を、左から右へなぞって描きます。' : '';
+  });
+  function counts(){ var n=S.dotCount(); A.$('#lDotN').textContent=n; A.$('#lPred').disabled=n<3; }
+  counts();
+  nav();
+};
+
+/* 3：記録して比べる */
+STEPS[3]=function(){
+  ensure('right');
+  L.showX=true; L.ball=null; L.arrow=0;
+  showYt(true); transport(false);
+  S.tapMode=false; S.predMode=false; A.ytLocked=true;
+  if(!S.recorded) A.ytReveal={upto:0};
+  mode.vid=function(){ return true; };
+  body('<p>「記録をはじめる」を押すと、線の場所の玉の動きが、右の<b>y-t図</b>に記録されていきます。</p>'+
+    '<p>あなたが打った点と予想の線と、比べましょう。</p>'+
+    '<div class="row small"><label>速さ <select id="lSpeed"><option value="slow">ゆっくり</option><option value="normal" selected>ふつう</option><option value="fast">はやい</option></select></label></div>'+
+    '<div class="row"><button class="btn primary" id="lRec">記録をはじめる</button><button class="btn sm" id="lSkip">最後までとばす</button></div>');
+  A.$('#lRec').addEventListener('click',function(){
+    S.record(A.$('#lSpeed').value).then(function(){ transport(S.recorded); nav(); });
+    nav();
+  });
+  A.$('#lSkip').addEventListener('click',function(){ S.finish(); transport(true); nav(); });
+  if(S.recorded) transport(true);
+  nav();
+};
+
+/* 4：y-t図から y-x図へ */
+STEPS[4]=function(){
+  ensure('right');
+  if(!A.lines.length) setLine(G.BALLS[11]);
+  var s=st[4]=st[4]||{}, x=A.lines[0].x;
+  L.showX=true; L.ball=null; L.arrow=0;
+  showYt(true); transport(true);
+  S.tapMode=false; S.predMode=false; S.showMine=false; A.ytLocked=false; A.ytReveal=null;
+  S.setDim(false);
+  var fc=firstCrest(x, 8); if(fc<0) fc=firstCrest(x,0);
+  L.star={f:fc, y:G.Y0-G.disp(fc,x)};
+  var T4=Math.round(G.T*G.FPS/4);
+  if(!s.cands){ s.cands=[fc, (fc+T4)%A.N(), (fc+2*T4)%A.N()]; shuffle(s.cands); }
+  mode.vid=function(){ return true; };
+  mode.yt=function(p){
+    var f=Math.floor(A.yt.c2f(p.cx));
+    if(Math.abs(f-fc)<=2){ s.checked=true; A.stop(); A.goto(fc); result(resText()+'<br>y-x図が★の瞬間に切り替わりました。'); nav(); return true; }
+    return false;
+  };
+  body('<div class="q"><b>右の y-t図の ★ の瞬間、y-x図はどんな形でしょう？</b><div class="cands" id="c4"></div></div>'+
+    '<div class="result" id="lRes"></div>'+
+    '<p class="mut small">選んだら、右の y-t図の ★ をタップして確かめましょう。</p>');
+  var box=A.$('#c4');
+  s.cands.forEach(function(f){
+    var d=document.createElement('div'); d.className='cand'; d.appendChild(thumb(f,x,124)); d.dataset.f=f;
+    d.addEventListener('click',function(){
+      if(s.answered) return;
+      s.answered=true; s.pick=f; showMarks(); result(resText()); nav();
+    });
+    box.appendChild(d);
+  });
+  function showMarks(){
+    A.$$('#c4 .cand').forEach(function(d){
+      var f=+d.dataset.f;
+      if(f===s.pick) d.classList.add('pick', f===fc?'ok':'ng');
+      else if(f===fc) d.classList.add('ok');
+    });
+  }
+  function resText(){ return s.pick===fc ? '<span class="okt">○</span> 選んだ形は ★ の瞬間の y-x図です。' : '<span class="ngt">×</span> 緑の枠が ★ の瞬間の y-x図です。'; }
+  if(s.answered){ showMarks(); result(resText()); }
+  A.toStart();
+  nav();
+};
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+/* コマ f の y-x図の小さな絵（線つき） */
+function thumb(f, x, w){
+  var s=A.src, h=Math.round(w*s.H/s.W), c=A.canvas(w,h), ctx=c.getContext('2d');
+  var tmp=A.canvas(s.W,s.H); tmp.getContext('2d').putImageData(s.frames[f],0,0);
+  ctx.drawImage(tmp,0,0,w,h);
+  ctx.strokeStyle='#5aa9ff'; ctx.lineWidth=1.5; var lx=x*w/s.W;
+  ctx.beginPath(); ctx.moveTo(lx,0); ctx.lineTo(lx,h); ctx.stroke();
+  return c;
+}
+
+/* 5：2か所を比べる */
+STEPS[5]=function(){
+  ensure('right');
+  if(!A.lines.length) setLine(G.BALLS[11]);
+  var s=st[5]=st[5]||{};
+  A.lines = s.x2!=null ? [A.lines[0], {x:s.x2}] : A.lines.slice(0,1);
+  A.emit('lines');
+  L.showX=true; L.ball=null; L.arrow=0; L.star=null;
+  showYt(true); transport(true);
+  S.tapMode=false; S.showMine=false; S.setDim(false); A.ytLocked=false;
+  A.maxLines=2;
+  mode.yt=null;
+  mode.vid=function(p){
+    if(A.lines.length>=2) return true;
+    var x=nearestBall(p.x);
+    if(Math.abs(x-A.lines[0].x)<20){ A.toast('いまの線から少しはなれた場所をタップしましょう'); return true; }
+    A.lines.push({x:x}); s.x2=x; A.emit('lines');
+    A.ytReveal={upto:0}; A.yt.renderBase();
+    draw(); return true;
+  };
+  function draw(){
+    var x1=A.lines[0].x, x2=s.x2;
+    body('<p>もう1か所、線を置きましょう。左の<b>y-x図</b>で、いまの線から少しはなれた玉をタップします。</p>'+
+      '<p class="mut small">2本目の線は紫です。同じ y-t図に重ねて描きます。</p>'+
+      (x2!=null ? q('t = 0 のあと、先に山（いちばん上）になるのは、どちらの場所？',['青の線（'+L.xText(x1)+'）','紫の線（'+L.xText(x2)+'）'],'c5') : '')+
+      '<div class="result" id="lRes"></div>');
+    if(x2!=null){
+      var c1=firstCrest(x1,0), c2=firstCrest(x2,0), correct=c1<=c2?0:1;
+      if(s.answered){ mark('c5',s.pick,correct); }
+      else A.ytReveal={upto:0};
+      onChoice('c5',function(i){
+        s.answered=true; s.pick=i; mark('c5',i,correct);
+        result((i===correct?'<span class="okt">○</span> ':'<span class="ngt">×</span> ')+'2か所の y-t図を描きます。');
+        A.toStart(); S.sweep(function(){ nav(); });
+      });
+    }
+    A.yt.renderBase(); nav();
+  }
+  draw();
+};
+
+/* 6：向きの違う波 */
+STEPS[6]=function(){
+  var s=st[6]=st[6]||{};
+  s.cur = s.cur || 'right';
+  ensure(s.cur);
+  var X=80;                                  // t = 0 の y-x図で、変位が0の玉（16 cm）
+  setLine(X);
+  L.showX=true; L.ball=null; L.star=null; L.arrow=s.cur==='right'?1:-1;
+  showYt(true); transport(true);
+  S.tapMode=false; S.showMine=false; S.setDim(false); A.ytLocked=false; A.maxLines=1;
+  mode.vid=function(){ return true; }; mode.yt=null;
+  A.toStart();
+  var dirKey=s.cur==='right'?'r':'l';
+  var up = G.disp(1,X) > G.disp(0,X);       // このあと上がるか
+  if(!s[dirKey]) A.ytReveal={upto:0};
+  body('<p>線の場所（'+L.xText(X)+'）の玉に注目します。y-x図の上の矢印が、波の進む向きです。</p>'+
+    q('t = 0 のあと、線の場所の玉は上がる？下がる？（'+(s.cur==='right'?'右へ進む波':'左へ進む波')+'）',['上がる','下がる'],'c6')+
+    '<div class="result" id="lRes"></div>'+
+    '<div class="row"><button class="btn" id="lSwitch"></button></div>'+
+    '<div class="thumbrow" id="lThumbs"></div>');
+  var sw=A.$('#lSwitch');
+  sw.textContent = s.cur==='right' ? '左へ進む波に切り替える' : '右へ進む波に切り替える';
+  sw.disabled = !s[dirKey];
+  sw.addEventListener('click',function(){ s.cur = s.cur==='right'?'left':'right'; STEPS[6](); });
+  if(s[dirKey]) { mark('c6', s[dirKey].pick, up?0:1); }
+  onChoice('c6',function(i){
+    s[dirKey]={pick:i}; mark('c6',i,up?0:1);
+    result((i===(up?0:1)?'<span class="okt">○</span> ':'<span class="ngt">×</span> ')+'再生して、y-t図を描きます。');
+    A.toStart();
+    S.sweep(function(){ keepThumb(); A.play(); sw.disabled=false; nav(); });
+  });
+  function keepThumb(){
+    s.img=s.img||{};
+    s.img[s.cur]=A.$('#cvYt').toDataURL('image/png');
+    thumbs();
+  }
+  function thumbs(){
+    var box=A.$('#lThumbs'); box.innerHTML='';
+    ['right','left'].forEach(function(k){
+      if(!(s.img&&s.img[k])) return;
+      var fig=document.createElement('figure'); var im=document.createElement('img'); im.src=s.img[k]; im.alt='';
+      fig.appendChild(im); fig.appendChild(document.createTextNode((k==='right'?'右へ進む波':'左へ進む波')+'の y-t図'));
+      box.appendChild(fig);
+    });
+  }
+  thumbs();
+  nav();
+};
+
+/* 7：形がちがう山 */
+STEPS[7]=function(){
+  var s=st[7]=st[7]||{};
+  ensure('pulse');
+  var X=160; setLine(X);
+  // 時間軸を y-x図と同じ縮尺にそろえる（WAVE-F-27）：1コマあたり v / fps 画素
+  A.src.ppfManual=true; A.ppf=G.VP/G.FPS; A.view.layout();
+  L.showX=true; L.ball=null; L.star=null; L.arrow=1;
+  showYt(true); transport(true);
+  S.tapMode=false; S.showMine=false; S.setDim(false); A.ytLocked=false; A.maxLines=1;
+  mode.vid=function(){ return true; }; mode.yt=null;
+  if(!s.recorded) A.ytReveal={upto:0};
+  // 山の真ん中が線の右にあるコマを見せる
+  var fShow=Math.round((X+90+10)/G.VP*G.FPS);
+  A.stop(); A.goto(Math.min(A.N()-1,fShow));
+  var kinds=s.kinds||(s.kinds=shuffle(['ok','mirror','sym']));
+  body('<p>前が急で、後ろがなだらかな山が右へ進みます。▶ で再生して、形を見ましょう。</p>'+
+    '<div class="q"><b>線の場所（'+L.xText(X)+'）の y-t図は、どんな形になる？</b><div class="cands" id="c7"></div></div>'+
+    '<div class="result" id="lRes"></div>'+
+    '<div class="row"><button class="btn primary" id="lRec7">記録して確かめる</button></div>'+
+    '<p class="mut small">y-t図の横の縮尺は、y-x図と同じにしてあります。</p>');
+  var box=A.$('#c7');
+  kinds.forEach(function(k){
+    var d=document.createElement('div'); d.className='cand'; d.dataset.k=k; d.appendChild(shape(k));
+    d.addEventListener('click',function(){ if(s.answered) return; s.answered=true; s.pick=k; marks(); nav(); A.$('#lRec7').disabled=false; });
+    box.appendChild(d);
+  });
+  function marks(){
+    A.$$('#c7 .cand').forEach(function(d){
+      var k=d.dataset.k;
+      if(k===s.pick) d.classList.add('pick', k==='ok'?'ok':'ng');
+      else if(k==='ok' && s.recorded) d.classList.add('ok');
+    });
+    if(s.recorded) result(s.pick==='ok'?'<span class="okt">○</span> 選んだ形と、記録した y-t図を比べましょう。':'<span class="ngt">×</span> 緑の枠の形と、記録した y-t図を比べましょう。');
+  }
+  var rec=A.$('#lRec7'); rec.disabled=!s.answered;
+  rec.addEventListener('click',function(){
+    rec.disabled=true;
+    S.record('fast').then(function(done){
+      if(done){
+        s.recorded=true; A.goto(Math.min(A.N()-1,fShow)); marks();
+        // 山が線を通る時間帯が見えるように y-t図をずらす
+        var fA=Math.round((X+10)/G.VP*G.FPS);
+        A.$('#ytWrap').scrollLeft=Math.max(0, A.yt.f2c(fA)-40);
+      }
+      rec.disabled=false; nav();
+    });
+    nav();
+  });
+  if(s.answered) marks();
+  nav();
+};
+/* 候補の形：ok = 時間とともに急に上がり、なだらかに下がる（y-t図） */
+function shape(kind){
+  var w=150, h=64, c=A.canvas(w,h), ctx=c.getContext('2d');
+  ctx.fillStyle='#0a0c10'; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='rgba(200,210,225,.35)'; ctx.beginPath(); ctx.moveTo(0,h-10); ctx.lineTo(w,h-10); ctx.stroke();
+  ctx.fillStyle='rgba(220,228,240,.8)'; ctx.font='10px system-ui'; ctx.fillText('t →',w-22,h-1);
+  function prof(u){       // u: 0〜1（左から右）
+    var a=0.2, b;
+    if(kind==='ok'){ if(u<a) return 0; if(u<a+0.08) return Math.sin(Math.PI/2*(u-a)/0.08); b=(u-a-0.08)/0.5; return b<1?1-b*b*(3-2*b):0; }
+    if(kind==='mirror'){ var v=1-u; if(v<a) return 0; if(v<a+0.08) return Math.sin(Math.PI/2*(v-a)/0.08); b=(v-a-0.08)/0.5; return b<1?1-b*b*(3-2*b):0; }
+    var m=Math.exp(-Math.pow((u-0.5)/0.13,2)); return m;
+  }
+  ctx.strokeStyle='#e9edf3'; ctx.lineWidth=2; ctx.beginPath();
+  for(var i=0;i<=w;i++){ var y=h-10-prof(i/w)*(h-22); if(i)ctx.lineTo(i,y); else ctx.moveTo(i,y); }
+  ctx.stroke();
+  return c;
+}
+
+/* 8：実写 */
+STEPS[8]=function(){
+  var s=st[8]=st[8]||{};
+  L.showX=true; L.ball=null; L.star=null; L.arrow=0;
+  showYt(true); transport(true);
+  S.tapMode=false; S.showMine=false; A.ytLocked=false; A.maxLines=1;
+  mode.yt=null;
+  mode.vid=function(){ return S.busy() ? true : false; };     // 線は自由に置ける
+  function draw(){
+    var fake=A.src && A.src.id==='fake';
+    body((fake?'<p class="mut small">（実写の動画はまだ用意されていないため、仮の素材を表示しています）</p>':'')+
+      '<p>ウェーブマシンの波です。これまでと同じことを、実写でやってみましょう。</p>'+
+      '<ol class="small"><li>左の<b>y-x図</b>で、棒の先の玉をタップして線を置く</li><li>「その場所だけを残す」</li><li>「記録をはじめる」</li></ol>'+
+      '<div class="row"><button class="btn" id="lDim8"></button><button class="btn primary" id="lRec8">記録をはじめる</button></div>'+
+      '<div class="q" id="lEnd8"'+(s.recorded?'':' style="display:none"')+'><b>おつかれさまでした。</b>'+
+      '<p class="small">自分たちで撮った動画でも、同じことができます。</p>'+
+      '<div class="row"><a class="btn sm" href="../">探究版（撮った動画で調べる）</a><button class="btn sm" id="lToPrac">練習問題へ</button></div></div>');
+    var d=A.$('#lDim8'), lab=function(){ d.textContent=S.dimOn()?'全体を見る':'その場所だけを残す'; d.disabled=!A.lines.length; };
+    lab(); d.addEventListener('click',function(){ S.setDim(!S.dimOn()); lab(); });
+    var r=A.$('#lRec8'); r.disabled=!A.lines.length;
+    r.addEventListener('click',function(){
+      S.record('normal').then(function(done){ if(done){ s.recorded=true; A.$('#lEnd8').style.display=''; } nav(); });
+      nav();
+    });
+    var tp=A.$('#lToPrac'); if(tp) tp.addEventListener('click',function(){ A.learn.startPractice(); });
+    nav();
+  }
+  if(A.src && (A.src.id==='real'||A.src.id==='fake')){ draw(); return; }
+  body('<p>実写を読み込んでいます…</p>');
+  G.loadReal().then(function(src){
+    if(P.step!==8) return;
+    if(src){ A.setSource(src); } else { G.open('fake'); }
+    S.reset(); S.enabled=true; A.maxLines=1;
+    draw();
+  });
+};
+
+/* ---------- 進め方 ---------- */
+P.go = function(k){
+  S.cancel(); A.stop();
+  if(P.step===7 && k!==7 && A.src){ A.src.ppfManual=false; }
+  P.step=A.clamp(k,0,8);
+  // ステップに入るときの共通の状態
+  S.enabled=true; S.tapMode=false; S.predMode=false; S.onDot=null; S.onWrap=null;
+  S.showMine = P.step<=3;
+  A.ytLocked=false; A.ytReveal=null; L.star=null; mode.vid=null; mode.yt=null;
+  if(P.step!==1 && P.step!==2 && P.step!==3) S.setDim(false);
+  A.tool=tool;
+  STEPS[P.step]();
+  if(A.src && P.step!==4 && P.step!==7) A.toStart();
+  if(A.src) A.view.layout();
+  L.refresh();
+  A.$('#stage').scrollTop=0;
+};
+P.start = function(){
+  var ol=A.$('#lSteps'); ol.innerHTML='';
+  NAMES.forEach(function(n,i){
+    var li=document.createElement('li'); li.dataset.step=i; li.textContent=n;
+    li.addEventListener('click',function(){ if(i<=P.reached && i!==P.step && !S.busy()) P.go(i); });
+    ol.appendChild(li);
+  });
+  P.go(Math.min(P.step, P.reached));
+};
+
+P.init = function(){
+  A.$('#lNext').addEventListener('click',function(){
+    if(P.step===8){ A.learn.home(); return; }
+    P.go(P.step+1);
+  });
+  A.$('#lBack').addEventListener('click',function(){ P.go(P.step-1); });
+  // 予想を描き終えたら「次へ」を見直す
+  A.$('#cvYt').addEventListener('pointerup',function(){ if(A.learn && A.learn.view==='steps' && P.step===2) nav(); });
+  // ステップ8：線を置いたら、ボタンを使えるようにする
+  A.on('lines',function(){
+    if(!A.learn || A.learn.view!=='steps' || P.step!==8) return;
+    var d=A.$('#lDim8'), r=A.$('#lRec8');
+    if(d) d.disabled=!A.lines.length;
+    if(r) r.disabled=!A.lines.length || S.busy();
+  });
+};
+
+})(W);
+
+/* ========== 40-practice.js ========== */
+/* =========================================================
+   練習問題（第1部）A〜C（learn/03-practice.md、WAVE-L-F-40〜F-45）
+   方眼の上に波を描き、答えはタップや選択で入れる。
+   答え合わせでは波を実際に動かして、正解を描いて見せる。タイムアタックにはしない。
+   振幅は縦7マス。T/4 ごとの値が 0、±5、±7 マスになるように作る（0.71 × 7 ≈ 4.95）。
+   ========================================================= */
+(function(A){
+'use strict';
+var Q = A.practice = {};
+var AMP=7, COLS=24, TC=8, ROWS=8;          // 横24マス、y-t図は1周期を8マス、縦は ±8マス
+var XCOL='#5aa9ff', TCOL='#ff8a3d', MINE='#ff6fb5', PEN='#6fe3c1', OKC='#3fbf8a', NGC='#e0607a';
+var cvX, cvT, cx, ct, u=18, mb=20;           // 1マスの画素、下の余白（目盛りの文字）
+var set=[], idx=0, cur=null, anim=null;
+
+function rnd(n){ return Math.floor(Math.random()*n); }
+function pick(a){ return a[rnd(a.length)]; }
+function deg(d){ return d*Math.PI/180; }
+/* 変位（マス）。dir=+1 は右へ進む */
+function yAt(p, x, t){ return AMP*Math.sin(2*Math.PI*x/p.lam + deg(p.phi) - p.dir*2*Math.PI*t); }   // t は周期 T を1とする
+
+/* ---------- 問題を作る ---------- */
+function makeA(){
+  var lam=pick([8,12,16]), xs=[];
+  for(var x=3;x<=21;x++){ if(lam===16 && x%2) continue; if(lam===12 && x%3) continue; xs.push(x); }
+  return {type:'A', lam:lam, dir:pick([1,-1]), phi:45*rnd(8), xP:pick(xs)};
+}
+function makeB(){
+  var lam=pick([12,16]), dir=pick([1,-1]), phi=(lam===16?45:90)*rnd(lam===16?8:4), pts=[];
+  // 山か谷（止まっている）を1つ、変位0（上か下）を2つ、その他を1つ
+  var want=[[90,270],[0,180],[0,180],[45,135,225,315]];
+  var used={};
+  want.forEach(function(targets){
+    var cand=[];
+    for(var x=2;x<=22;x++){
+      var th=((360*x/lam+phi)%360+360)%360;
+      if(targets.indexOf(Math.round(th))>=0 && !used[x] && !used[x-1] && !used[x+1]) cand.push(x);
+    }
+    if(cand.length){ var x=pick(cand); used[x]=1; pts.push(x); }
+  });
+  pts.sort(function(a,b){return a-b;});
+  return {type:'B', lam:lam, dir:dir, phi:phi, pts:pts};
+}
+function makeC(){
+  var lam=pick([8,12,16]), xs=[];
+  for(var x=3;x<=21;x++){ if(lam===16 && x%2) continue; if(lam===12 && x%3) continue; xs.push(x); }
+  var p;
+  // 点Pが山や谷にあると、向きが決まらないので避ける
+  do{ p={type:'C', lam:lam, dir:pick([1,-1]), phi:45*rnd(8), xP:pick(xs)}; }
+  while(Math.abs(Math.cos(2*Math.PI*p.xP/p.lam+deg(p.phi)))<0.1);
+  return p;
+}
+function newSet(){ return [makeA(), makeB(), makeA(), makeC(), makeA()]; }
+
+/* ---------- 答え ---------- */
+function answerA(p){ return [0,1,2,3,4].map(function(i){ return Math.round(yAt(p,p.xP,i/4)); }); }
+/* 速度の向き：'up' / 'down' / 'stop' */
+function velB(p, x){
+  var v=yAt(p,x,0.01)-yAt(p,x,0);
+  if(Math.abs(v)<0.05) return 'stop';
+  return v>0?'up':'down';
+}
+
+/* ---------- 大きさ ---------- */
+function layout(){
+  var stage=A.$('#stage'), avail=stage.clientWidth-40;
+  var showT = cur && cur.type!=='B';
+  var cols = COLS + (showT? TC+1 : 0);
+  var availH = stage.clientHeight - 64 - mb;      // 見出しと余白を除いた高さ
+  u = Math.floor(Math.min(avail/cols, availH/(2*ROWS), 26));
+  u = Math.max(9,u);
+  size(cvX, COLS*u, 2*ROWS*u+mb);
+  size(cvT, TC*u+16, 2*ROWS*u+mb);
+  // 見出しの文字で枠が広がって折り返さないように、枠の幅を図に合わせる
+  cvX.closest('.pane').style.width=(COLS*u)+'px';
+  A.$('#ptPane').style.width=(TC*u+16)+'px';
+  A.show('#ptPane', showT);
+  draw();
+}
+function size(cv, w, h){
+  var d=A.dpr(); cv.style.width=w+'px'; cv.style.height=h+'px';
+  cv.width=Math.round(w*d); cv.height=Math.round(h*d);
+  cv.getContext('2d').setTransform(d,0,0,d,0,0);
+  cv._w=w; cv._h=h;
+}
+function gy(v){ return (ROWS - v)*u; }           // 変位（マス）→ 画素
+function grid(ctx, w, cols){
+  var h=2*ROWS*u;
+  ctx.fillStyle='#0d1118'; ctx.fillRect(0,0,w,h+mb);
+  ctx.strokeStyle='#1d2531'; ctx.lineWidth=1;
+  for(var i=0;i<=cols;i++){ ctx.beginPath(); ctx.moveTo(i*u+0.5,0); ctx.lineTo(i*u+0.5,h); ctx.stroke(); }
+  for(var j=0;j<=2*ROWS;j++){ ctx.beginPath(); ctx.moveTo(0,j*u+0.5); ctx.lineTo(cols*u,j*u+0.5); ctx.stroke(); }
+  ctx.strokeStyle='#4a5a74'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(0,gy(0)); ctx.lineTo(cols*u,gy(0)); ctx.stroke();
+}
+
+/* ---------- 描く ---------- */
+var view={t:0, hint:false, checked:false, penT:null};
+function curve(ctx, p, t, style){
+  ctx.save();
+  ctx.strokeStyle=style.color; ctx.lineWidth=style.w||2; if(style.dash) ctx.setLineDash(style.dash);
+  ctx.beginPath();
+  for(var i=0;i<=COLS*8;i++){ var x=i/8, y=gy(yAt(p,x,t)); if(i) ctx.lineTo(x*u,y); else ctx.moveTo(x*u,y); }
+  ctx.stroke(); ctx.restore();
+}
+function arrow(ctx, x0, y0, dx, dy, color, w){
+  var L=Math.hypot(dx,dy); if(L<1) return;
+  ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=w||2.5;
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0+dx,y0+dy); ctx.stroke();
+  var ux=dx/L, uy=dy/L;
+  ctx.beginPath(); ctx.moveTo(x0+dx,y0+dy); ctx.lineTo(x0+dx-9*ux+5*uy, y0+dy-9*uy-5*ux); ctx.lineTo(x0+dx-9*ux-5*uy, y0+dy-9*uy+5*ux); ctx.fill();
+}
+function draw(){
+  if(!cur) return;
+  var p=cur, ctx=cx, w=cvX._w;
+  grid(ctx, w, COLS);
+  if(view.hint && p.type!=='C') curve(ctx, p, 1/8, {color:PEN, dash:[6,5], w:1.6});
+  curve(ctx, p, view.t, {color:'#e9edf3', w:2.2});
+  // 媒質の玉
+  ctx.fillStyle='#e9edf3';
+  for(var x=0;x<=COLS;x++){ ctx.beginPath(); ctx.arc(x*u, gy(yAt(p,x,view.t)), Math.max(2,u*0.13), 0, Math.PI*2); ctx.fill(); }
+  // 進む向き（A・B）。C は答えなので、答え合わせのあとだけ
+  if(p.type!=='C' || view.checked){
+    var ax=w/2, ay=10, len=70*p.dir;
+    arrow(ctx, ax-len/2, ay+4, len, 0, '#e9edf3', 2.5);
+    ctx.fillStyle='#e9edf3'; ctx.font='12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(p.dir>0?'右へ進む波':'左へ進む波', ax, ay+10);
+  }
+  // 点P（A・C）
+  if(p.type!=='B'){
+    var px=p.xP*u;
+    ctx.strokeStyle=XCOL; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(px,0); ctx.lineTo(px,2*ROWS*u); ctx.stroke();
+    ctx.fillStyle=XCOL; ctx.beginPath(); ctx.arc(px, gy(yAt(p,p.xP,view.t)), Math.max(4,u*0.28), 0, Math.PI*2); ctx.fill();
+    ctx.font='bold 14px system-ui'; ctx.textAlign='left'; ctx.textBaseline='top'; ctx.fillText('P', px+4, 2*ROWS*u-18);
+  }
+  // 点 a〜d（B）
+  if(p.type==='B'){
+    p.pts.forEach(function(x,i){
+      var y=gy(yAt(p,x,view.t));
+      ctx.fillStyle=XCOL; ctx.beginPath(); ctx.arc(x*u,y,Math.max(4,u*0.28),0,Math.PI*2); ctx.fill();
+      ctx.font='bold 14px system-ui'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+      ctx.fillText('abcd'[i], x*u, y-8);
+      if(view.checked){
+        var v=velB(p,x), ok=(cur.ans&&cur.ans[i])===v, col=ok?OKC:NGC;
+        if(v==='stop'){ ctx.strokeStyle=col; ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(x*u,y,12,0,Math.PI*2); ctx.stroke(); }
+        else arrow(ctx, x*u+14, y, 0, (v==='up'?-1:1)*u*2.2, col, 3);
+      }
+    });
+  }
+  // x の目盛り（マス）
+  ctx.fillStyle='rgba(170,205,245,.8)'; ctx.font='10px system-ui'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+  for(var k=0;k<=COLS;k+=4) ctx.fillText(String(k), Math.min(w-8,Math.max(6,k*u)), 2*ROWS*u+mb-3);
+  A.$('#pxHead').textContent = 't = '+fmtT(view.t);
+  drawT();
+}
+function fmtT(t){
+  if(t<=0) return '0';
+  var q=Math.round(t*4); if(Math.abs(t*4-q)<1e-6) return ['0','T/4','T/2','3T/4','T'][q];
+  return (Math.round(t*100)/100)+'T';
+}
+function drawT(){
+  var p=cur, ctx=ct, w=cvT._w; if(p.type==='B') return;
+  grid(ctx, TC*u, TC);
+  ctx.fillStyle='#0d1118'; ctx.fillRect(TC*u+1,0,w,2*ROWS*u+mb);
+  // 点を打つ5か所
+  ctx.strokeStyle='rgba(255,138,61,.45)'; ctx.setLineDash([4,4]); ctx.lineWidth=1.2;
+  for(var i=0;i<=4;i++){ ctx.beginPath(); ctx.moveTo(i*2*u+0.5,0); ctx.lineTo(i*2*u+0.5,2*ROWS*u); ctx.stroke(); }
+  ctx.setLineDash([]);
+  ctx.fillStyle=TCOL; ctx.font='11px system-ui'; ctx.textBaseline='bottom';
+  ['0','T/4','T/2','3T/4','T'].forEach(function(s,i){ ctx.textAlign=i===0?'left':(i===4?'right':'center'); ctx.fillText(s, i*2*u, 2*ROWS*u+mb-3); });
+  // C：点Pの y-t図（問題）
+  if(p.type==='C') tcurve(ctx,p,1,'#e9edf3');
+  // A：正解（答え合わせのとき、ペン先まで）
+  if(p.type==='A' && view.penT!=null){
+    tcurve(ctx,p,view.penT,PEN);
+    if(view.checked){
+      var ans=answerA(p);
+      ans.forEach(function(v,i){ ctx.strokeStyle=PEN; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(i*2*u, gy(v), Math.max(6,u*0.38), 0, Math.PI*2); ctx.stroke(); });
+    }
+  }
+  // 打った点
+  if(p.type==='A' && p.dots){
+    var ans2=view.checked?answerA(p):null;
+    p.dots.forEach(function(v,i){
+      if(v==null) return;
+      var x=i*2*u, y=gy(v);
+      ctx.fillStyle=MINE; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(x,y,Math.max(4,u*0.26),0,Math.PI*2); ctx.fill(); ctx.stroke();
+      if(ans2){
+        var ok=Math.abs(v-ans2[i])<=1;
+        ctx.fillStyle=ok?OKC:NGC; ctx.font='bold 13px system-ui'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+        ctx.fillText(ok?'○':'×', x+(i===4?-10:(i===0?10:0)), y-9);
+      }
+    });
+  }
+  // カーソル（動かしているとき）
+  if(view.penT!=null && view.penT<1){
+    var cxp=view.penT*TC*u;
+    ctx.strokeStyle=TCOL; ctx.lineWidth=1.8; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(cxp,0); ctx.lineTo(cxp,2*ROWS*u); ctx.stroke(); ctx.setLineDash([]);
+  }
+  A.$('#ptHead').textContent='点P';
+}
+function tcurve(ctx,p,upto,color){
+  ctx.strokeStyle=color; ctx.lineWidth=2.2; ctx.beginPath();
+  var n=Math.round(TC*8*upto);
+  for(var i=0;i<=n;i++){ var t=i/(TC*8), y=gy(yAt(p,p.xP,t)); if(i) ctx.lineTo(t*TC*u,y); else ctx.moveTo(0,y); }
+  ctx.stroke();
+}
+
+/* ---------- 答える ---------- */
+function tapT(e){
+  if(!cur || cur.type!=='A' || view.checked || anim) return;
+  var r=cvT.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  var i=Math.round(x/(2*u)); if(i<0||i>4 || Math.abs(x-i*2*u)>u*1.2) return;
+  var v=A.clamp(Math.round(ROWS - y/u), -ROWS, ROWS);
+  cur.dots[i]=v;
+  draw(); panel();
+}
+
+/* ---------- 説明欄 ---------- */
+function filled(){
+  if(cur.type==='A') return cur.dots.filter(function(v){return v!=null;}).length===5;
+  if(cur.type==='B') return cur.ans.filter(function(v){return !!v;}).length===cur.pts.length;
+  return cur.ans!=null;
+}
+function panel(){
+  var p=cur, b=A.$('#pBody'), html='';
+  A.$('#pCount').textContent='問題 '+(idx+1)+' / '+set.length;
+  if(p.type==='A'){
+    html='<p>t = 0 の波の形（y-x図）と、波の進む向き（矢印）が示されています。</p>'+
+      '<p><b class="xcol">点P</b> の y-t図を描きましょう。右の図の <b class="tcol">t = 0、T/4、T/2、3T/4、T</b> の5か所に、点Pの高さをタップします。</p>'+
+      '<p class="small">打った点：'+p.dots.filter(function(v){return v!=null;}).length+' / 5　<button class="btn sm" id="pClr">打ち直す</button></p>';
+  } else if(p.type==='B'){
+    html='<p>波の進む向きは矢印のとおりです。</p><p><b>点 a〜d は、この瞬間、どちらへ動いていますか？</b></p><div class="pts">'+
+      p.pts.map(function(x,i){
+        return '<div class="row"><span class="lbl">'+'abcd'[i]+'</span><span class="seg" data-i="'+i+'">'+
+          [['up','↑ 上'],['down','↓ 下'],['stop','止まっている']].map(function(o){
+            var c=p.ans[i]===o[0]?' on':'';
+            if(view.checked){ var v=velB(p,x); if(o[0]===v) c+=' ok'; else if(p.ans[i]===o[0]) c+=' ng'; }
+            return '<button data-v="'+o[0]+'" class="'+c.trim()+'">'+o[1]+'</button>';
+          }).join('')+'</span></div>';
+      }).join('')+'</div>';
+  } else {
+    html='<p>t = 0 の波の形（y-x図）と、<b class="xcol">点P</b> の y-t図が示されています。</p><p><b>この波は、どちらへ進んでいますか？</b></p>'+
+      '<div class="choices" id="pC">'+[['1','→ 右へ'],['-1','← 左へ']].map(function(o){
+        var c=String(p.ans)===o[0]?' on':'';
+        if(view.checked){ if(+o[0]===p.dir) c=' ok'; else if(String(p.ans)===o[0]) c=' ng'; }
+        return '<button class="btn sm'+c+'" data-v="'+o[0]+'">'+o[1]+'</button>';
+      }).join('')+'</div>';
+  }
+  if(view.hint){
+    html+='<p class="mut small">ヒント：'+(p.type==='C'?'y-t図で、点Pは t = 0 のあと上がる？下がる？ それと同じ動きになるのは、y-x図の波をどちらへずらしたときか考えましょう。':'点線は、少し後（t = T/8）の波の形です。')+'</p>';
+  }
+  html+='<div class="result" id="pRes">'+(view.res||'')+'</div>';
+  b.innerHTML=html;
+  var clr=A.$('#pClr'); if(clr) clr.addEventListener('click',function(){ p.dots=[null,null,null,null,null]; draw(); panel(); });
+  A.$$('#pBody .seg').forEach(function(seg){
+    A.$$('button',seg).forEach(function(bt){ bt.addEventListener('click',function(){
+      if(view.checked) return; p.ans[+seg.dataset.i]=bt.dataset.v; panel(); }); });
+  });
+  A.$$('#pC button').forEach(function(bt){ bt.addEventListener('click',function(){ if(view.checked) return; p.ans=+bt.dataset.v; panel(); }); });
+  A.$('#pCheck').disabled = view.checked || !filled() || !!anim;
+  A.show('#pCheck', !view.checked); A.show('#pNext', view.checked);
+  A.$('#pNext').textContent = idx>=set.length-1 ? '結果を見る' : '次の問題';
+  A.$('#pHint').disabled = view.hint || view.checked;
+  A.show('#pHint', true);
+}
+
+/* ---------- 答え合わせ：波を動かして正解を描く ---------- */
+function play(dur, to, onFrame){
+  return new Promise(function(res){
+    var t0=performance.now(), tok=anim={};
+    var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (function step(now){
+      if(anim!==tok) return res(false);
+      var k=reduce?1:Math.min(1,(now-t0)/dur);
+      onFrame(k*to);
+      if(k<1) requestAnimationFrame(step); else { anim=null; res(true); }
+    })(t0);
+  });
+}
+async function check(){
+  var p=cur;
+  if(!filled()) return;
+  A.$('#pCheck').disabled=true;
+  var ok;
+  if(p.type==='A'){
+    var ans=answerA(p), n=0;
+    p.dots.forEach(function(v,i){ if(Math.abs(v-ans[i])<=1) n++; });
+    ok = n===5;
+    view.penT=0;
+    await play(2600, 1, function(t){ view.t=t; view.penT=t; draw(); });
+    view.checked=true; view.t=0; view.penT=1;
+    view.res=(ok?'<span class="okt">○ 正解</span>':'<span class="ngt">× おしい</span>')+'　5点中 '+n+' 点が合っています（縦1マスまでのずれは合っているとします）。<br><span class="small mut">緑の線が、点Pの y-t図です。</span>';
+  } else if(p.type==='B'){
+    var m=0; p.pts.forEach(function(x,i){ if(p.ans[i]===velB(p,x)) m++; });
+    ok = m===p.pts.length;
+    view.hint=true;
+    await play(900, 1/8, function(t){ view.t=t; draw(); });
+    view.checked=true; view.t=0;
+    view.res=(ok?'<span class="okt">○ 正解</span>':'<span class="ngt">× おしい</span>')+'　'+p.pts.length+'点中 '+m+' 点が合っています。<br><span class="small mut">点線は少し後（t = T/8）の波の形、矢印は各点の動く向きです。</span>';
+  } else {
+    ok = p.ans===p.dir;
+    view.checked=true;
+    await play(2600, 1, function(t){ view.t=t; view.penT=t; draw(); });
+    view.t=0; view.penT=null;
+    view.res=(ok?'<span class="okt">○ 正解</span>':'<span class="ngt">× おしい</span>')+'　波を動かしてみました。点Pの動きと y-t図を比べましょう。';
+  }
+  p.ok=ok;
+  draw(); panel();
+}
+
+function show(i){
+  idx=i; cur=set[i]; anim=null;
+  view={t:0, hint:false, checked:false, penT:null, res:''};
+  if(cur.type==='A') cur.dots=[null,null,null,null,null];
+  if(cur.type==='B') cur.ans=cur.pts.map(function(){return null;});
+  if(cur.type==='C') cur.ans=null;
+  A.$('#pxSub').textContent = cur.type==='C' ? '（波の進む向きは答えのあとで表示）' : '';
+  A.$('#ptSub').textContent = cur.type==='A' ? '5か所に点を打つ' : '';
+  A.show('#pNav',true);
+  layout(); panel();
+}
+function finish(){
+  anim=null; cur=null;
+  var n=set.filter(function(p){return p.ok;}).length, wrong=set.filter(function(p){return !p.ok;});
+  A.$('#pCount').textContent='結果';
+  A.show('#pNav',false);
+  A.$('#pBody').innerHTML='<p style="font-size:1.2rem"><b>'+set.length+'問中 '+n+'問 正解</b></p>'+
+    '<div class="row">'+(wrong.length?'<button class="btn primary" id="pRetry">間違えた問題をもう一度</button>':'')+
+    '<button class="btn" id="pNew">新しい問題で</button></div>'+
+    '<div class="row"><button class="btn sm" id="pToMenu">メニューへ</button></div>';
+  if(wrong.length) A.$('#pRetry').addEventListener('click',function(){
+    set=wrong.map(function(p){ var c={}; for(var k in p) if(k!=='ok'&&k!=='dots'&&k!=='ans') c[k]=p[k]; return c; }); show(0); });
+  A.$('#pNew').addEventListener('click',function(){ Q.start(); });
+  A.$('#pToMenu').addEventListener('click',function(){ A.learn.home(); });
+  var ctx=cx; ctx.fillStyle='#0d1118'; ctx.fillRect(0,0,cvX._w,cvX._h);
+  A.show('#ptPane',false);
+}
+
+Q.start = function(){ set=newSet(); show(0); };
+Q.stop = function(){ anim=null; };
+Q.relayout = function(){ if(cur) layout(); };
+
+Q.init = function(){
+  cvX=A.$('#cvPx'); cvT=A.$('#cvPt'); cx=cvX.getContext('2d'); ct=cvT.getContext('2d');
+  cvT.addEventListener('pointerdown',tapT);
+  A.$('#pCheck').addEventListener('click',check);
+  A.$('#pNext').addEventListener('click',function(){ if(idx>=set.length-1) finish(); else show(idx+1); });
+  A.$('#pHint').addEventListener('click',function(){ view.hint=true; draw(); panel(); });
+  var rt=null;
+  window.addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(Q.relayout,80); });
+};
+
+})(W);
+
+/* ========== 90-boot.js ========== */
+/* =========================================================
+   学ぶ版の起動と画面の切り替え（メニュー／ステップ／練習問題）
+   ========================================================= */
+(function(A){
+'use strict';
+var Lr = A.learn = {view:'home'};
+
+function panes(v){
+  Lr.view=v;
+  A.show('#homePane', v==='home');
+  A.show('#stepPane', v==='steps');
+  A.show('#practPane', v==='practice');
+  A.show('#practice', v==='practice');
+  var vis = v==='steps' && !!A.src;
+  A.show('#viewRow', vis); A.show('#empty', v==='home');
+  if(v!=='steps') A.show('#transport', false);
+  A.$('#srcName').textContent = v==='steps' ? '第1部　横波' : (v==='practice' ? '練習問題（第1部）' : '');
+}
+Lr.home = function(){
+  A.study.cancel(); A.stop(); A.practice.stop();
+  panes('home');
+};
+Lr.startSteps = function(){
+  A.practice.stop();
+  panes('steps');
+  A.part1.start();
+  A.show('#viewRow', true); A.show('#empty', false);
+  A.view.layout();
+};
+Lr.startPractice = function(){
+  A.study.cancel(); A.stop();
+  panes('practice');
+  A.practice.start();
+};
+
+function setPanel(open){
+  document.body.classList.toggle('panel-closed',!open);
+  var b=A.$('#btnPanel');
+  b.setAttribute('aria-expanded',open?'true':'false');
+  b.textContent=open?'説明欄を畳む':'説明欄を開く';
+  A.emit('panel',open);
+  setTimeout(A.practice.relayout,40);
+}
+
+function boot(){
+  A.view.init();
+  A.yt.init();
+  A.study.init();
+  A.labels.init();
+  A.part1.init();
+  A.practice.init();
+  A.$('#goPart1').addEventListener('click',Lr.startSteps);
+  A.$('#goPractice1').addEventListener('click',Lr.startPractice);
+  A.$('#btnHome').addEventListener('click',Lr.home);
+  A.$('#btnPanel').addEventListener('click',function(){ setPanel(document.body.classList.contains('panel-closed')); });
+  panes('home');
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
+})(W);
+
+</script>
+</body>
+</html>
