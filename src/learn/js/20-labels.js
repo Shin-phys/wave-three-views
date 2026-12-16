@@ -6,7 +6,7 @@
    ========================================================= */
 (function(A){
 'use strict';
-var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[]};
+var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[], subT:null};
 var XCOL='#5aa9ff', TCOL='#ff8a3d', MINE='#ff6fb5';
 
 /* 学ぶ版では、2本目の線を紫にする（オレンジは時刻 t に使うため） */
@@ -27,7 +27,7 @@ function heads(){
   A.show('#hdT', L.showT); A.show('#hdTsub', L.showT);
   // 名前が付くまでは、中身を言い表す言葉で呼ぶ（04-screen §3）
   var N=A.naming||{};
-  A.$('#hdTsub').textContent = N.yx ? 'の y-x図' : 'の 波の形';
+  A.$('#hdTsub').textContent = L.subT || (N.yx ? 'の y-x図' : 'の 波の形');
   A.$('#hdXsub').textContent = N.yt ? 'の y-t図' : 'の 玉の記録';
   var parts=A.lines.map(function(l){ return L.xText(l.x); });
   var hx=A.$('#hdX');

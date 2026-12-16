@@ -324,7 +324,7 @@ details.teacher summary{cursor:pointer;color:var(--mut);font-size:.9rem;min-heig
     <div id="practice" class="practice hidden">
       <div class="prow">
         <div class="pane">
-          <div class="panehead"><span class="lhead"><b class="tcol" id="pxHead">t = 0</b><span class="mut small">の y-x図</span></span><span class="mut small" id="pxSub"></span></div>
+          <div class="panehead"><span class="lhead"><b class="tcol" id="pxHead">t = 0</b><span class="mut small" id="pxHeadSub">の y-x図</span></span><span class="mut small" id="pxSub"></span></div>
           <div class="canvwrap paper"><canvas id="cvPx"></canvas></div>
         </div>
         <div class="pane" id="ptPane">
@@ -340,9 +340,10 @@ details.teacher summary{cursor:pointer;color:var(--mut);font-size:.9rem;min-heig
     <div class="tabpane" id="homePane">
       <h3>メニュー</h3>
       <div class="menu">
-        <button class="btn wide menuitem" id="goPart1"><b>第1部　横波</b><span class="mut small">ステップ0〜8：y-x図と y-t図の行き来</span></button>
+        <button class="btn wide menuitem" id="goPart1"><b>第1部　横波</b><span class="mut small">ステップ0〜9：y-x図と y-t図の行き来</span></button>
         <button class="btn wide menuitem" id="goPractice1"><b>練習問題（第1部）</b><span class="mut small">5問：y-t図を描く・速度の向き・進む向き</span></button>
-        <button class="btn wide menuitem" disabled><b>第2部　縦波</b><span class="mut small">準備中</span></button>
+        <button class="btn wide menuitem" id="goPart2"><b>第2部　縦波</b><span class="mut small">ステップ0〜4：縦波を横波のように描き直す・密と疎</span></button>
+        <button class="btn wide menuitem" id="goPractice2"><b>練習問題（第2部）</b><span class="mut small">5問：横波表示を描く・密と疎をさがす</span></button>
       </div>
       <p class="small" style="margin-top:18px"><a href="../">探究版（自分たちで撮った動画で調べる）</a></p>
       <p class="mut small">この学ぶ版で使う波は、アプリの中で作ったものです（最後のステップだけ実写）。動画や写真を外へ送ることはありません。</p>
@@ -1350,8 +1351,9 @@ G.cm = function(px){ return px*100/PXM; };
 function smooth(e){ e=A.clamp(e,0,1); return e*e*(3-2*e); }
 
 /* fn(x, t) は上向きを正とした変位（画素） */
-function render(fn, n, look){
-  var cv=A.canvas(WID,HEI), ctx=cv.getContext('2d',{willReadFrequently:true}), frames=[], y0=G.Y0;
+function render(fn, n, look, HH, Y0){
+  var HEI=HH||G.H;
+  var cv=A.canvas(WID,HEI), ctx=cv.getContext('2d',{willReadFrequently:true}), frames=[], y0=Y0||G.Y0;
   var noise=null;
   if(look==='real'){
     noise=A.canvas(WID,HEI); var nc=noise.getContext('2d'), im=nc.createImageData(WID,HEI);
@@ -1397,11 +1399,19 @@ function pulse(x,t){
   return 0;
 }
 
+/* 縦波（第2部、learn/02）。右向きのずれを正とする。
+   フレームには下の段の横波表示だけを描き、上の帯（玉の並び）は重ね描きで描く。
+   帯をフレームに入れないのは、y-t図を縦の画素列から作るため（帯の玉が y-t図に写り込まないように）。
+   玉どうしが追い越さないように、振幅 × 波数 < 1 にする（15 × 2π/160 ≈ 0.59）。 */
+var LG = G.LONG = {H:144, BAND:52, BALLY:20, TICKY:29, Y0:91, AMP:15, GRID:5};
+function longi(x,t){ return LG.AMP*Math.sin(2*Math.PI*(x/LAM - t/T)); }
+
 var DEFS = {
   right:{ name:'右へ進む波', fn:sine(1),  dur:2*T, v:LAM/T },
   left: { name:'左へ進む波', fn:sine(-1), dur:2*T, v:LAM/T },
   pulse:{ name:'1つだけ伝わる山', fn:pulse, dur:6.5, v:VP },
-  fake: { name:'実写（仮の素材）', fn:sine(1), dur:2*T, v:LAM/T, look:'real' }
+  fake: { name:'実写（仮の素材）', fn:sine(1), dur:2*T, v:LAM/T, look:'real' },
+  long: { name:'縦波', fn:longi, dur:2*T, v:LAM/T, H:LG.H, y0:LG.Y0 }
 };
 G.def = function(id){ return DEFS[id]; };
 
@@ -1409,10 +1419,11 @@ G.def = function(id){ return DEFS[id]; };
 var cache={};
 G.open = function(id){
   var d=DEFS[id];
-  if(!cache[id]) cache[id]=render(d.fn, Math.round(d.dur*FPS), d.look);
-  var src={kind:'sample', id:id, name:d.name, W:WID, H:HEI, frames:cache[id], times:null, fps:FPS,
-    slow:1, pxPerM:PXM, light:false, unit:'s', v:d.v/PXM, colPx:10, fn:d.fn,
-    yAt:function(f,x){ return G.Y0 - d.fn(x, f/FPS); }};
+  var y0=d.y0||G.Y0;
+  if(!cache[id]) cache[id]=render(d.fn, Math.round(d.dur*FPS), d.look, d.H, y0);
+  var src={kind:'sample', id:id, name:d.name, W:WID, H:d.H||HEI, frames:cache[id], times:null, fps:FPS,
+    slow:1, pxPerM:PXM, light:false, unit:'s', v:d.v/PXM, colPx:10, fn:d.fn, y0:y0,
+    yAt:function(f,x){ return y0 - d.fn(x, f/FPS); }};
   if(d.look==='real') src.yAt=null;      // 実写の見た目のものは画像から読む
   A.setSource(src);
   return src;
@@ -1482,7 +1493,7 @@ function grab(url, meta, onProg){
    ========================================================= */
 (function(A){
 'use strict';
-var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[]};
+var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[], subT:null};
 var XCOL='#5aa9ff', TCOL='#ff8a3d', MINE='#ff6fb5';
 
 /* 学ぶ版では、2本目の線を紫にする（オレンジは時刻 t に使うため） */
@@ -1503,7 +1514,7 @@ function heads(){
   A.show('#hdT', L.showT); A.show('#hdTsub', L.showT);
   // 名前が付くまでは、中身を言い表す言葉で呼ぶ（04-screen §3）
   var N=A.naming||{};
-  A.$('#hdTsub').textContent = N.yx ? 'の y-x図' : 'の 波の形';
+  A.$('#hdTsub').textContent = L.subT || (N.yx ? 'の y-x図' : 'の 波の形');
   A.$('#hdXsub').textContent = N.yt ? 'の y-t図' : 'の 玉の記録';
   var parts=A.lines.map(function(l){ return L.xText(l.x); });
   var hx=A.$('#hdX');
@@ -1615,12 +1626,19 @@ var layer, cv, card;
 
 function reduce(){ return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
 
-/* which: 'yx' | 'yt'。html はカードの中身。閉じたら onClose */
-N.show = function(which, html, onClose){
+/* which: 'yx' | 'yt'。html はカードの中身。閉じたら onClose
+   opt（第2部）：top = 図の上の端（画像の縦の位置。上の帯を除くとき）、key = 名前が付いた印の名前、ylab = 縦軸の名前 */
+var OPT={};
+N.show = function(which, html, onClose, opt){
   A.stop();
+  OPT=opt||{};
   var target = which==='yx' ? A.$('#cvVid') : A.$('#ytWrap');
   var r = target.getBoundingClientRect();
   if(which==='yt'){ var c=A.$('#cvYt').getBoundingClientRect(); r={left:r.left, top:r.top, right:Math.min(r.right,c.right), bottom:r.bottom, width:Math.min(r.right,c.right)-r.left, height:r.height}; }
+  if(OPT.top){
+    var dy = which==='yx' ? A.view.sy2c(OPT.top) : A.yt.y2c(OPT.top);
+    r={left:r.left, top:r.top+dy, right:r.right, bottom:r.bottom, width:r.width, height:r.height-dy};
+  }
   var W=window.innerWidth, H=window.innerHeight, d=A.dpr();
   cv.width=Math.round(W*d); cv.height=Math.round(H*d); cv.style.width=W+'px'; cv.style.height=H+'px';
   var ctx=cv.getContext('2d'); ctx.setTransform(d,0,0,d,0,0);
@@ -1662,7 +1680,7 @@ N.show = function(which, html, onClose){
   function close(){
     if(!N.open) return;
     N.open=false; A.show(layer,false);
-    N[which]=true;
+    N[OPT.key||which]=true;
     if(A.labels) A.labels.refresh();
     if(onClose) onClose();
   }
@@ -1702,8 +1720,9 @@ function trace(ctx, pts, k){
 /* 横軸と縦軸（矢印付き）が伸びる */
 function axes(ctx, which, r, k){
   var y0, x0=r.left+10;
-  if(which==='yx'){ y0=A.$('#cvVid').getBoundingClientRect().top+A.view.sy2c(A.src.H/2); }
-  else { y0=A.$('#cvYt').getBoundingClientRect().top+A.yt.y2c(A.src.H/2); }
+  var sy0 = A.src.y0!=null ? A.src.y0 : A.src.H/2;
+  if(which==='yx'){ y0=A.$('#cvVid').getBoundingClientRect().top+A.view.sy2c(sy0); }
+  else { y0=A.$('#cvYt').getBoundingClientRect().top+A.yt.y2c(sy0); }
   var xlab = which==='yx' ? 'x（場所）' : 't（時刻）';
   var xcol = which==='yx' ? '#5aa9ff' : '#ff8a3d';
   ctx.lineWidth=2.2;
@@ -1716,7 +1735,7 @@ function axes(ctx, which, r, k){
   var yTop=y0-(y0-r.top-12)*k, yBot=y0+(r.top+r.height-12-y0)*k;
   ctx.strokeStyle='#e9edf3'; ctx.fillStyle='#e9edf3';
   ctx.beginPath(); ctx.moveTo(x0,yBot); ctx.lineTo(x0,yTop); ctx.stroke();
-  if(k>0.95){ head(ctx,x0,yTop,0,-1); ctx.font='bold 13px system-ui'; ctx.textAlign='left'; ctx.textBaseline='top'; ctx.fillText('y（変位）', x0+6, yTop-2); }
+  if(k>0.95){ head(ctx,x0,yTop,0,-1); ctx.font='bold 13px system-ui'; ctx.textAlign='left'; ctx.textBaseline='top'; ctx.fillText(OPT.ylab||'y（変位）', x0+6, yTop-2); }
 }
 function head(ctx,x,y,ux,uy){
   ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-9*ux+5*uy, y-9*uy-5*ux); ctx.lineTo(x-9*ux-5*uy, y-9*uy+5*ux); ctx.fill();
@@ -1781,7 +1800,7 @@ var tool = {
 function showYt(on){ A.$('#ytPane').classList.toggle('off',!on); }
 function transport(on){ A.show('#transport',on); }
 function setLine(x){ A.lines=[{x:x}]; A.emit('lines'); }
-function ensure(id){ if(!A.src || A.src.id!==id){ G.open(id); S.reset(); S.enabled=true; return true; } return false; }
+function ensure(id){ if(!A.src || A.src.id!==id){ G.open(id); S.reset(); S.enabled=true; A.lines=[]; A.emit('lines'); return true; } return false; }
 function nearestBall(x){ var b=G.BALLS[0]; G.BALLS.forEach(function(v){ if(Math.abs(v-x)<Math.abs(b-x)) b=v; }); return b; }
 /* 線の場所が t=0 のあと最初に山（いちばん上）になるコマ */
 function firstCrest(x, from){
@@ -2261,7 +2280,7 @@ P.go = function(k){
   // ステップに入るときの共通の状態
   S.enabled=true; S.tapMode=false; S.predMode=false; S.onDot=null; S.onWrap=null;
   S.showMine = P.step<=4;
-  A.ytLocked=false; A.ytReveal=null; L.star=null; L.ghosts=[]; mode.vid=null; mode.yt=null;
+  A.ytLocked=false; A.ytReveal=null; L.star=null; L.ghosts=[]; L.subT=null; mode.vid=null; mode.yt=null;
   if(P.step!==2 && P.step!==3 && P.step!==4) S.setDim(false);
   A.tool=tool;
   STEPS[P.step]();
@@ -2282,15 +2301,16 @@ P.start = function(){
 
 P.init = function(){
   A.$('#lNext').addEventListener('click',function(){
+    if(A.learn.part!==1) return;
     if(P.step===9){ A.learn.home(); return; }
     P.go(P.step+1);
   });
-  A.$('#lBack').addEventListener('click',function(){ P.go(P.step-1); });
+  A.$('#lBack').addEventListener('click',function(){ if(A.learn.part===1) P.go(P.step-1); });
   // 予想を描き終えたら「次へ」を見直す
-  A.$('#cvYt').addEventListener('pointerup',function(){ if(A.learn && A.learn.view==='steps' && P.step===3) nav(); });
+  A.$('#cvYt').addEventListener('pointerup',function(){ if(A.learn && A.learn.view==='steps' && A.learn.part===1 && P.step===3) nav(); });
   // ステップ8：線を置いたら、ボタンを使えるようにする
   A.on('lines',function(){
-    if(!A.learn || A.learn.view!=='steps' || P.step!==9) return;
+    if(!A.learn || A.learn.view!=='steps' || A.learn.part!==1 || P.step!==9) return;
     var d=A.$('#lDim8'), r=A.$('#lRec8');
     if(d) d.disabled=!A.lines.length;
     if(r) r.disabled=!A.lines.length || S.busy();
@@ -2299,9 +2319,550 @@ P.init = function(){
 
 })(W);
 
+/* ========== 35-part2.js ========== */
+/* =========================================================
+   第2部「縦波」ステップL0〜L4（learn/02-part2-longitudinal.md、WAVE-L-F-30〜F-35）
+   画面：上の帯に玉の並び（縦波そのもの）、その下に横波表示（y-x図）、右に y-t図。
+   帯と横波表示は同じ縮尺。帯は重ね描きで描き、横波表示はフレームの画像を使う
+   （y-t図を縦の画素列から作るので、帯の玉がフレームに入らないようにしている）。
+   ========================================================= */
+(function(A){
+'use strict';
+var S=A.study, L=A.labels, G=A.gen, LG=G.LONG;
+var P = A.part2 = {step:0, reached:0};
+var NAMES=['1つの玉を追う','ずれを矢印で見る','矢印を立てる','密と疎をさがす','1つの玉の動きを記録する'];
+var ADV=5;
+var XCOL='#5aa9ff', PEN='#6fe3c1', MINE='#ff6fb5', DENSE='#f2c230', SPARSE='#7fe7ef';
+var DUR=1100;                       // 矢印1本が回って着地するまで（ミリ秒）
+var st={};
+
+/* 重ね描きの状態 */
+var vis = {active:false, ball:null, trail:false, arrows:false, grid:false, cover:true, axes:false,
+  land:{}, landF:0, connT0:null, hideBand:false, labels:false, marks:[]};
+
+function reduce(){ return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function body(html){ A.$('#lBody').innerHTML=html; }
+function result(html){ var r=A.$('#lRes'); if(r) r.innerHTML=html; }
+function q(text, choices, id){
+  return '<div class="q"><b>'+text+'</b><div class="choices" id="'+id+'">'+
+    choices.map(function(c,i){ return '<button class="btn sm" data-i="'+i+'">'+c+'</button>'; }).join('')+'</div></div>';
+}
+function onChoice(id, fn){
+  A.$$('#'+id+' button').forEach(function(b){
+    b.addEventListener('click',function(){ if(b.parentNode.dataset.done) return; fn(+b.dataset.i); });
+  });
+}
+function mark(id, pick){
+  var box=A.$('#'+id); if(!box) return; box.dataset.done='1';
+  A.$$('button',box).forEach(function(b){ var i=+b.dataset.i; if(i===pick) b.classList.add('ok'); b.disabled=i!==pick; });
+}
+function rec(){ return A.naming.yt ? '右の<b>y-t図</b>' : '右の<b>記録</b>'; }
+function showYt(on){ A.$('#ytPane').classList.toggle('off',!on); }
+function transport(on){ A.show('#transport',on); }
+function setLine(x){ A.lines=[{x:x}]; A.emit('lines'); }
+function ensure(){
+  if(!A.src || A.src.id!=='long'){ G.open('long'); S.reset(); S.enabled=true; A.lines=[]; A.emit('lines'); }
+}
+function disp(f,x){ return G.disp(f,x); }             // 右向きを正（画素）
+function nearestNat(x){ var b=G.BALLS[0]; G.BALLS.forEach(function(v){ if(Math.abs(v-x)<Math.abs(b-x)) b=v; }); return b; }
+/* 帯のタップ：いまの玉の位置にいちばん近い玉 */
+function nearestNow(x){
+  var best=null, bd=1e9;
+  G.BALLS.forEach(function(bx){ var d=Math.abs(bx+disp(A.cur,bx)-x); if(d<bd){bd=d; best=bx;} });
+  return bd<=8 ? best : null;
+}
+function ease(k){ return k<0.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2; }
+
+/* ---------- 密・疎の場所（コマ f）。右へ下がって横軸を横切るところが密、上がって横切るところが疎 ---------- */
+function centers(f){
+  var out={dense:[], sparse:[]}, W=A.src.W, a=disp(f,0);
+  for(var x=0.5; x<=W; x+=0.5){
+    var b=disp(f,x);
+    if(a>0 && b<=0) out.dense.push(x-0.25);
+    else if(a<0 && b>=0) out.sparse.push(x-0.25);
+    a=b;
+  }
+  if(Math.abs(disp(f,0))<0.3 && disp(f,1)>0) out.sparse.unshift(0);
+  if(Math.abs(disp(f,0))<0.3 && disp(f,1)<0) out.dense.unshift(0);
+  return out;
+}
+
+/* ---------- 重ね描き ---------- */
+function arrowC(ctx, x0, y0, dx, dy, color, w){
+  var Ln=Math.hypot(dx,dy); if(Ln<1.5) return;
+  var hs=Math.min(7, Ln*0.6);
+  ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=w||2;
+  var ux=dx/Ln, uy=dy/Ln;
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0+dx-ux*hs*0.6,y0+dy-uy*hs*0.6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0+dx,y0+dy); ctx.lineTo(x0+dx-hs*ux+hs*0.55*uy, y0+dy-hs*uy-hs*0.55*ux); ctx.lineTo(x0+dx-hs*ux-hs*0.55*uy, y0+dy-hs*uy+hs*0.55*ux); ctx.fill();
+}
+function landP(bx, now){
+  var t0=vis.land[bx]; if(t0==null) return null;
+  return A.clamp((now-t0)/(reduce()?1:DUR), 0, 1);
+}
+function drawBand(ctx, V){
+  if(!vis.active || !A.src || A.src.id!=='long') return;
+  var f=A.cur, W=V.cssW, s=V.s, sx=V.sx2c, sy=V.sy2c;
+  var yB=sy(LG.BAND), y0=sy(LG.Y0), yBot=sy(A.src.H-14), now=performance.now();
+  // 下の段：横波表示を作るまでは隠す
+  if(vis.cover){
+    ctx.fillStyle='#07090d'; ctx.fillRect(0,yB,W,yBot-yB);
+    if(!vis.axes){
+      ctx.fillStyle='rgba(150,160,178,.45)'; ctx.font='12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('（この場所は、あとで使います）', W/2, (yB+yBot)/2);
+    }
+  }
+  // 方眼（1マス = 1 cm）
+  if(vis.grid){
+    ctx.strokeStyle='rgba(120,140,170,.13)'; ctx.lineWidth=1;
+    for(var gx=0; gx<=A.src.W; gx+=LG.GRID){ var cx=Math.round(sx(gx))+0.5; ctx.beginPath(); ctx.moveTo(cx,0); ctx.lineTo(cx,(vis.cover&&!vis.axes)?yB:yBot); ctx.stroke(); }
+    if(!vis.cover || vis.axes){
+      for(var gy=LG.Y0%LG.GRID; gy<=A.src.H-14; gy+=LG.GRID){ if(gy<LG.BAND) continue; var cy=Math.round(sy(gy))+0.5; ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(W,cy); ctx.stroke(); }
+    }
+  }
+  // 横軸と「右 → 上」
+  if(vis.axes || !vis.cover){
+    ctx.strokeStyle='#4a5a74'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(0,y0); ctx.lineTo(W,y0); ctx.stroke();
+    ctx.font='11px system-ui'; ctx.textAlign='right'; ctx.textBaseline='top';
+    var tw=ctx.measureText('右向きのずれ → 上').width+10;
+    ctx.fillStyle='rgba(6,18,31,.85)'; ctx.fillRect(W-tw-4, yB+4, tw, 17);
+    ctx.fillStyle='#cfe0f5'; ctx.fillText('右向きのずれ → 上', W-9, yB+7);
+  }
+  // 上の帯
+  ctx.fillStyle='#0e131b'; ctx.fillRect(0,0,W,yB);
+  ctx.strokeStyle='#33405a'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,yB+0.5); ctx.lineTo(W,yB+0.5); ctx.stroke();
+  if(vis.grid){
+    ctx.strokeStyle='rgba(120,140,170,.13)';
+    for(var gx2=0; gx2<=A.src.W; gx2+=LG.GRID){ var cx2=Math.round(sx(gx2))+0.5; ctx.beginPath(); ctx.moveTo(cx2,0); ctx.lineTo(cx2,yB); ctx.stroke(); }
+  }
+  // 位置線は帯の中にも引き直す
+  A.lines.forEach(function(l,i){ ctx.strokeStyle=A.LINE_COLORS[i]; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(sx(l.x),0); ctx.lineTo(sx(l.x),yB); ctx.stroke(); });
+  ctx.fillStyle='rgba(180,195,215,.7)'; ctx.font='10px system-ui'; ctx.textAlign='left'; ctx.textBaseline='top';
+  ctx.fillText('玉の並び', 4, 3);
+  var yBall=sy(LG.BALLY), yTick=sy(LG.TICKY), r=Math.max(2.4, 1.6*s);
+  if(vis.hideBand){
+    ctx.fillStyle='rgba(180,195,215,.55)'; ctx.font='12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('（答えたあとで、玉の並びを見せます）', W/2, yB/2+4);
+    return;
+  }
+  // 密・疎の場所（L3 の答えのあと）
+  if(vis.labels){
+    var c=centers(f);
+    [['dense',DENSE,'密'],['sparse',SPARSE,'疎']].forEach(function(k){
+      c[k[0]].forEach(function(x){
+        var cx=sx(x);
+        ctx.fillStyle=k[1]; ctx.globalAlpha=0.16; ctx.fillRect(cx-sx(14)+sx(0), 0, sx(28)-sx(0), yB); ctx.globalAlpha=1;
+        ctx.strokeStyle=k[1]; ctx.setLineDash([3,3]); ctx.lineWidth=1.2;
+        ctx.beginPath(); ctx.moveTo(cx,yB); ctx.lineTo(cx,y0); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(cx,y0,3.5,0,Math.PI*2); ctx.fill();
+        ctx.font='bold 13px system-ui'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+        ctx.fillText(k[2], A.clamp(cx,10,W-10), yB-3);
+      });
+    });
+  }
+  // つりあいの位置（短い縦の目盛り線）
+  ctx.strokeStyle='rgba(150,175,210,.75)'; ctx.lineWidth=1.2;
+  G.BALLS.forEach(function(bx){ var cx=sx(bx); ctx.beginPath(); ctx.moveTo(cx,yTick-4); ctx.lineTo(cx,yTick+4); ctx.stroke(); });
+  // 玉をつなぐばね（細い線）
+  ctx.strokeStyle='rgba(150,160,178,.45)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,yBall); ctx.lineTo(W,yBall); ctx.stroke();
+  // 選んだ玉が動く範囲（L0 の答えのあと）
+  if(vis.ball!=null && vis.trail){
+    ctx.fillStyle='rgba(255,111,181,.35)';
+    ctx.fillRect(sx(vis.ball-LG.AMP), yBall-r-2, sx(vis.ball+LG.AMP)-sx(vis.ball-LG.AMP), 2*r+4);
+  }
+  // 玉
+  G.BALLS.forEach(function(bx){
+    var cx=sx(bx+disp(f,bx)), sel=bx===vis.ball;
+    ctx.fillStyle=sel?MINE:'#f3f6fb';
+    ctx.beginPath(); ctx.arc(cx,yBall,sel?r+1.5:r,0,Math.PI*2); ctx.fill();
+    if(sel){ ctx.strokeStyle='#fff'; ctx.lineWidth=1.2; ctx.stroke(); }
+  });
+  // 変位の矢印（帯の中で横向き）、回る矢印、立った矢印
+  var landedAt = f===vis.landF;
+  G.BALLS.forEach(function(bx){
+    var d=disp(vis.land[bx]!=null ? vis.landF : f, bx)*s, p=landP(bx,now), tx=sx(bx);
+    if(p==null || p===0){
+      if(vis.arrows) arrowC(ctx, tx, yTick, d, 0, PEN, 2);
+      return;
+    }
+    if(p<0.5){
+      var th=ease(p/0.5)*Math.PI/2;
+      arrowC(ctx, tx, yTick, d*Math.cos(th), -d*Math.sin(th), PEN, 2.2);
+    } else if(p<1){
+      var yy=yTick+(y0-yTick)*ease((p-0.5)/0.5);
+      arrowC(ctx, tx, yy, 0, -d, PEN, 2.2);
+    } else if(landedAt){
+      arrowC(ctx, tx, y0, 0, -d, 'rgba(111,227,193,.8)', 2);
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(tx, y0-d, 2.8, 0, Math.PI*2); ctx.fill();
+    }
+  });
+  // 矢印の先をつなぐ
+  if(vis.connT0!=null && landedAt){
+    var k=A.clamp((now-vis.connT0)/(reduce()?1:1300),0,1);
+    if(k>0){
+      ctx.strokeStyle=PEN; ctx.lineWidth=2.6; ctx.beginPath();
+      var xe=A.src.W*k;
+      for(var x=0; x<=xe; x+=2){ var py=y0-disp(vis.landF,x)*s, px=sx(x); if(x) ctx.lineTo(px,py); else ctx.moveTo(px,py); }
+      ctx.stroke();
+    }
+  }
+  // 生徒がタップした「密」「疎」の場所（L3）
+  vis.marks.forEach(function(m){
+    var col=m.kind==='dense'?DENSE:SPARSE, cx=sx(m.x);
+    ctx.strokeStyle=col; ctx.lineWidth=2.4; ctx.beginPath(); ctx.arc(cx,y0,9,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle=col; ctx.font='bold 13px system-ui'; ctx.textAlign='center'; ctx.textBaseline='top';
+    var lab=(m.kind==='dense'?'密':'疎')+(m.ok==null?'？':(m.ok?' ○':' ×'));
+    ctx.fillText(lab, A.clamp(cx,14,W-14), y0+12);
+  });
+}
+
+/* アニメーションの間だけ描き直す */
+var raf=null, onIdle=null;
+function busyAnim(){
+  var now=performance.now(), any=false;
+  for(var k in vis.land){ var p=landP(+k,now); if(p!=null && p<1) any=true; }
+  if(vis.connT0!=null && now-vis.connT0 < (reduce()?1:1300)) any=true;
+  return any;
+}
+function kick(){
+  if(raf) return;
+  (function loop(){
+    A.view.renderOv();
+    if(busyAnim()) raf=requestAnimationFrame(loop);
+    else { raf=null; if(onIdle) onIdle(); }
+  })();
+}
+
+/* ---------- 道具：帯と横波表示のタップ ---------- */
+var mode={band:null, graph:null};
+var tool = {
+  kind:'learn2',
+  vidDown:function(p,e){
+    if(p.y < LG.BAND) return mode.band ? (mode.band(p)!==false) : true;
+    if(S.tapMode) return S.tool.vidDown(p,e);
+    return mode.graph ? (mode.graph(p)!==false) : true;
+  },
+  ytDown:function(p,e){ if(S.predMode) return S.tool.ytDown(p,e); return false; },
+  ytMove:function(p,e){ return S.tool.ytMove(p,e); },
+  ytUp:function(p,e){ S.tool.ytUp(p,e); },
+  drawVid:function(ctx,V){ drawBand(ctx,V); S.tool.drawVid(ctx,V); }
+};
+
+/* ---------- 進め方 ---------- */
+function okNow(){
+  var k=P.step, s=st[k]||{};
+  if(k===0) return !!s.answered;
+  if(k===1) return !!s.shown;
+  if(k===2) return !!A.naming.trans && !!s.done;
+  if(k===3) return !!s.judged;
+  if(k===4) return S.recorded && A.naming.yt;
+  return true;
+}
+function nav(){
+  var ok=okNow();
+  A.$('#lNext').disabled = !ok || S.busy() || !!raf;
+  A.$('#lBack').disabled = P.step<=0 || S.busy();
+  A.$('#lNext').textContent = P.step===4 ? 'メニューへ' : '次へ';
+  if(ok) P.reached=Math.max(P.reached, P.step+1);
+  A.$$('#lSteps li').forEach(function(li){
+    var n=+li.dataset.step;
+    li.classList.toggle('on', n===P.step);
+    li.classList.toggle('done', n!==P.step && n<P.reached);
+  });
+}
+
+var STEPS=[];
+
+/* L0：1つの玉を追う */
+STEPS[0]=function(){
+  var s=st[0]=st[0]||{};
+  vis.cover=true; vis.axes=false; vis.grid=false; vis.arrows=false; vis.labels=false; vis.marks=[];
+  vis.ball=s.ball!=null?s.ball:null; vis.trail=!!s.answered;
+  L.subT='の 玉の並び'; L.showX=false;
+  showYt(false); transport(true);
+  mode.band=function(p){
+    var b=nearestNow(p.x); if(b==null) return true;
+    s.ball=b; vis.ball=b; A.view.renderOv(); draw(); return true;
+  };
+  function draw(){
+    body('<p>上の帯は、ばねでつながった玉の列です。▶ で再生すると、波が右へ伝わっていきます。玉は左右にゆれます（<b>縦波</b>）。</p>'+
+      '<p>上の帯の玉を1つタップして、目で追いましょう。選んだ玉に色が付きます。</p>'+
+      (s.ball!=null ? q('選んだ玉は、右へ進んでいきましたか？',['進んでいった','進んでいない'],'d0') : '')+
+      '<div class="result" id="lRes"></div>');
+    if(s.ball!=null){
+      if(s.answered){ mark('d0',s.pick); res(); }
+      onChoice('d0',function(i){ s.answered=true; s.pick=i; mark('d0',i); vis.trail=true; A.view.renderOv(); res(); nav(); });
+    }
+    nav();
+  }
+  function res(){ result('選んだ玉が動いた範囲に、色を付けました。<br>あなたの答え：'+(s.pick?'進んでいない':'進んでいった')+'<br><span class="mut small">第1部の横波と同じように、玉はその場でゆれるだけで、波と一緒に進んではいきません。</span>'); }
+  draw();
+};
+
+/* L1：ずれを矢印で見る */
+STEPS[1]=function(){
+  var s=st[1]=st[1]||{};
+  vis.cover=true; vis.axes=false; vis.grid=true; vis.arrows=!!s.shown; vis.labels=false; vis.marks=[]; vis.ball=null; vis.trail=false;
+  L.subT='の 玉の並び'; L.showX=false;
+  showYt(false); transport(true);
+  mode.band=function(){ return true; };
+  body('<p>玉の下の短い縦線は、それぞれの玉の<b>つりあいの位置</b>（波が来る前にいた場所）です。</p>'+
+    '<p>つりあいの位置からのずれが、第1部と同じ<b>変位</b>です。縦波では、ずれは右向きか左向きです。</p>'+
+    '<div class="row"><button class="btn" id="lArr"></button></div>'+
+    '<p class="mut small" id="lArrHint"></p>');
+  var b=A.$('#lArr');
+  function lab(){
+    b.textContent = vis.arrows ? '矢印を消す' : 'ずれを矢印で表示する';
+    A.$('#lArrHint').textContent = vis.arrows ? '▶ で再生したり、◀ ▶ でコマを送ったりして、矢印の向きと長さの変わり方を見ましょう。' : '';
+  }
+  lab();
+  b.addEventListener('click',function(){ vis.arrows=!vis.arrows; s.shown=true; lab(); A.view.renderOv(); nav(); });
+  nav();
+};
+
+/* L2：矢印を立てる（はじめの数本は1本ずつ、残りはまとめて。WAVE-L-Q-09） */
+STEPS[2]=function(){
+  var s=st[2]=st[2]||{taps:0};
+  A.stop(); A.goto(0);
+  vis.landF=0; vis.grid=true; vis.arrows=true; vis.axes=true; vis.labels=false; vis.marks=[]; vis.ball=null; vis.trail=false;
+  vis.cover = !A.naming.trans || !s.done;
+  if(s.done){ G.BALLS.forEach(function(bx){ vis.land[bx]=-Infinity; }); vis.connT0=-Infinity; }
+  L.subT = A.naming.trans ? 'の 横波表示（y-x図）' : 'の 玉の並び';
+  L.showX=false;
+  showYt(false); transport(!!s.done);
+  var NEED=3;
+  function landed(){ var n=0, now=performance.now(); G.BALLS.forEach(function(bx){ var p=landP(bx,now); if(p!=null) n++; }); return n; }
+  function start(bx, delay){
+    if(vis.land[bx]!=null) return false;
+    vis.land[bx]=performance.now()+(delay||0); kick(); return true;
+  }
+  mode.band=function(p){
+    if(s.done || vis.connT0!=null) return true;
+    var bx=nearestNat(p.x);
+    if(Math.abs(bx-p.x)>7) { var b2=nearestNow(p.x); if(b2==null) return true; bx=b2; }
+    if(start(bx,0)){ s.taps++; draw(); }
+    return true;
+  };
+  mode.graph=function(){ return true; };
+  onIdle=function(){
+    if(P.step!==2) return;
+    if(landed()===G.BALLS.length && vis.connT0==null){ vis.connT0=performance.now(); kick(); draw(); return; }
+    if(vis.connT0!=null && !s.done){ s.done=true; name(); }
+    nav();
+  };
+  function name(){
+    var t=A.timeOf(vis.landF).toFixed(2);
+    setTimeout(function(){
+      A.naming.show('yx',
+        '<div>時刻 <b class="tcol">t = '+t+' s</b> の縦波を、右向きの変位を<b>上</b>、左向きの変位を<b>下</b>に描き直しました。<br>横軸は場所 <b class="xcol">x</b>、縦軸は変位 <b>y</b>（右向きを正）。</div>'+
+        '<div class="big">これを <b>横波表示</b> といいます</div>'+
+        '<div class="small mut" style="margin-top:6px">横波表示は、縦波の y-x図です。</div>',
+        function(){
+          vis.cover=false; L.subT='の 横波表示（y-x図）'; L.refresh(); transport(true); draw(); nav();
+        }, {top:LG.BAND, key:'trans', ylab:'y（変位、右向きを上）'});
+    }, 300);
+  }
+  function draw(){
+    var n=landed(), all=n===G.BALLS.length;
+    body('<p>帯の中の矢印を <b>90°</b> 回して立てます。右向きの矢印は<b>上向き</b>に、左向きの矢印は<b>下向き</b>になります。</p>'+
+      '<p>上の帯で、玉（矢印）をタップしましょう。その矢印が回って、下の図の<b>同じ場所 x</b> に立ちます。</p>'+
+      '<p class="small">立てた矢印：<b>'+n+'</b> / '+G.BALLS.length+' 本</p>'+
+      '<div class="row"><button class="btn" id="lAll">のこりをまとめて立てる</button></div>'+
+      '<p class="mut small" id="lAllHint">'+(s.taps<NEED ? 'まず'+NEED+'本、自分でタップして立ててみましょう（あと '+(NEED-s.taps)+' 本）。' : '')+'</p>'+
+      '<div class="result" id="lRes"></div>'+
+      (s.done && A.naming.trans ? '<div class="q"><b>確かめよう</b><p>▶ で再生して、上の玉の並びと、下の横波表示が一緒に動く様子を見ましょう。玉が右へずれているところは、横波表示では横軸より上にあります。</p></div>' : ''));
+    var b=A.$('#lAll');
+    b.disabled = s.done || all || s.taps<NEED || vis.connT0!=null;
+    b.addEventListener('click',function(){
+      var i=0;
+      G.BALLS.forEach(function(bx){ if(start(bx, i*70)) i++; });
+      draw();
+    });
+    if(all && !s.done) result('矢印の先をつないでいます…');
+    nav();
+  }
+  draw();
+  if(s.done) A.view.renderOv();
+};
+
+/* L3：密と疎をさがす */
+STEPS[3]=function(){
+  var s=st[3]=st[3]||{};
+  A.stop(); A.goto(0);
+  vis.cover=false; vis.axes=true; vis.grid=true; vis.ball=null; vis.trail=false;
+  vis.land={}; vis.connT0=null;
+  vis.hideBand=!s.judged; vis.labels=!!s.judged; vis.arrows=!!s.judged;
+  vis.marks=(s.marks||[]).slice();
+  L.subT='の 横波表示（y-x図）'; L.showX=false;
+  showYt(false); transport(!!s.judged);
+  mode.band=function(){ return true; };
+  mode.graph=function(p){
+    if(s.judged) return true;
+    var kind = vis.marks.length===0 ? 'dense' : (vis.marks.length===1 ? 'sparse' : null);
+    if(!kind) return true;
+    vis.marks.push({kind:kind, x:Math.round(p.x/LG.GRID)*LG.GRID});
+    A.view.renderOv(); draw(); return true;
+  };
+  function judge(){
+    var c=centers(0);
+    vis.marks.forEach(function(m){
+      var list=c[m.kind]; m.ok = list.some(function(x){ return Math.abs(x-m.x)<=12; });
+    });
+    s.marks=vis.marks.slice(); s.judged=true;
+    vis.hideBand=false; vis.labels=true; vis.arrows=true;
+    A.view.renderOv(); transport(true); draw(); nav();
+  }
+  function draw(){
+    var n=vis.marks.length;
+    var ask = s.judged ? '' : (n===0 ? '横波表示の上で、<b style="color:'+DENSE+'">密</b>だと思う場所をタップしましょう。' :
+      (n===1 ? 'つぎに、<b style="color:'+SPARSE+'">疎</b>だと思う場所をタップしましょう。' : '「答え合わせ」を押しましょう。'));
+    var res='';
+    if(s.judged){
+      var dm=vis.marks[0], sm=vis.marks[1];
+      res=(dm.ok&&sm.ok?'<span class="okt">○ 正解</span>':'<span class="ngt">× おしい</span>')+
+        '　密：'+(dm.ok?'○':'×')+'、疎：'+(sm.ok?'○':'×')+'<br><span class="small mut">上の帯に玉の並びと、本当の密・疎の場所を出しました。</span>';
+    }
+    body('<p>縦波では、玉が集まっているところを<b style="color:'+DENSE+'">密</b>、まばらなところを<b style="color:'+SPARSE+'">疎</b>といいます。</p>'+
+      '<p>上の玉の並びは隠してあります。<b>下の横波表示だけ</b>から考えましょう。</p>'+
+      (ask?'<div class="q"><b>'+ask+'</b></div>':'')+
+      '<div class="row">'+(s.judged?'':'<button class="btn sm" id="lRedo">打ち直す</button><button class="btn primary" id="lJudge">答え合わせ</button>')+'</div>'+
+      '<div class="result" id="lRes">'+res+'</div>'+
+      (s.judged ? '<div class="q"><b>確かめよう</b><p>密のところでは、左の玉は右へ、右の玉は左へずれて、玉が集まっています。横波表示では、ここは横軸を<b>右下がり</b>に横切ります。疎はその逆で、横軸を<b>右上がり</b>に横切ります。</p>'+
+        '<p class="small">▶ で再生すると、密と疎の場所も波と一緒に右へ進んでいきます。</p>'+
+        '<div class="row"><button class="btn sm" id="lAgain">もう一度やる</button></div></div>' : ''));
+    var rd=A.$('#lRedo'); if(rd){ rd.disabled=!n; rd.addEventListener('click',function(){ vis.marks=[]; A.view.renderOv(); draw(); }); }
+    var jg=A.$('#lJudge'); if(jg){ jg.disabled=n<2; jg.addEventListener('click',judge); }
+    var ag=A.$('#lAgain'); if(ag) ag.addEventListener('click',function(){ st[3]={}; P.go(3); });
+    nav();
+  }
+  draw();
+};
+
+/* L4：1つの玉の動きを記録する（第1部のステップ3〜4と同じ操作） */
+STEPS[4]=function(){
+  var s=st[4]=st[4]||{};
+  vis.cover=false; vis.axes=true; vis.grid=false; vis.arrows=false; vis.labels=false; vis.marks=[]; vis.hideBand=false;
+  vis.land={}; vis.connT0=null; vis.ball=null; vis.trail=false;
+  L.subT='の 横波表示（y-x図）';
+  if(!A.lines.length && s.x!=null) setLine(s.x);      // ほかのステップへ行って戻ったとき
+  if(!A.lines.length){
+    // まず玉を選ぶ
+    L.showX=false; showYt(false); transport(false);
+    var pick=function(p){ var b = p.y<LG.BAND ? nearestNow(p.x) : nearestNat(p.x); if(b==null) return true; S.reset(); S.enabled=true; s.x=b; setLine(b); P.go(4); return true; };
+    mode.band=pick; mode.graph=pick;
+    body('<p>玉を1つ選んで、その玉の動きを時刻ごとに記録します。</p><p>上の帯か、下の横波表示で、玉をタップしましょう。</p>');
+    nav(); return;
+  }
+  L.showX=true;
+  showYt(true);
+  mode.band=function(){ return true; }; mode.graph=function(){ return true; };
+  if(!S.recorded){
+    transport(false); A.ytLocked=true; A.ytReveal=A.ytReveal||{upto:0};
+    S.tapMode=true; S.adv=function(){ return ADV; };
+    S.onDot=function(){ counts(); nav(); };
+    S.onWrap=function(){ A.toast('最後まで打ちました。最初のコマにもどります'); };
+  } else { transport(true); }
+  body((S.recorded?'':
+    '<p>線の場所の玉について、<b>横波表示</b>での高さ（右向きの変位を上）を、左の図でタップしましょう。タップすると'+rec()+'に点が打たれて、少し先のコマへ進みます。</p>'+
+    '<p class="small">打った点：<b id="lDotN">0</b> 個　<button class="btn sm" id="lUndo">1つもどる</button></p>'+
+    '<div class="row"><button class="btn" id="lPred">続きを予想して描く</button></div><p class="mut small" id="lPredHint"></p>'+
+    '<div class="q"><b>何点か打ったら、記録して確かめましょう。</b>'+
+    '<div class="row"><button class="btn primary" id="lRec">記録をはじめる</button><button class="btn sm" id="lSkip">最後までとばす</button></div></div>')+
+    '<div class="result" id="lRes"></div>'+
+    '<div class="q" id="lSum" style="display:none"><b>確かめよう</b><p>縦波も、横波表示にすれば、第1部の横波と同じように <b>y-x図</b> と <b>y-t図</b> で表せます。y-t図の縦軸も、右向きの変位を上にとったものです。</p>'+
+    '<div class="row"><button class="btn sm" id="lToPrac2">練習問題（第2部）へ</button><button class="btn sm" id="lOther">別の玉でやり直す</button></div></div>');
+  function counts(){ var e=A.$('#lDotN'); if(e) e.textContent=S.dotCount(); var pb=A.$('#lPred'); if(pb) pb.disabled=S.dotCount()<3; }
+  counts();
+  var un=A.$('#lUndo'); if(un) un.addEventListener('click',function(){ S.undoDot(); counts(); nav(); });
+  var pr=A.$('#lPred');
+  if(pr) pr.addEventListener('click',function(){
+    S.predMode=!S.predMode; pr.classList.toggle('on',S.predMode);
+    A.$('#lPredHint').textContent = S.predMode ? rec()+'の上を、左から右へなぞって描きます。' : '';
+  });
+  var rb=A.$('#lRec');
+  if(rb) rb.addEventListener('click',function(){
+    S.tapMode=false; S.predMode=false; A.ytLocked=true;
+    rb.disabled=true;
+    S.record('normal').then(function(done){ if(done) after(); else rb.disabled=false; nav(); });
+    nav();
+  });
+  var sk=A.$('#lSkip'); if(sk) sk.addEventListener('click',function(){ S.tapMode=false; S.predMode=false; S.finish(); after(); });
+  function after(){
+    transport(true); A.ytLocked=false;
+    if(A.naming.yt){ P.go(4); return; }
+    var x=L.xText(A.lines[0].x);
+    setTimeout(function(){
+      A.naming.show('yt',
+        '<div>場所 <b class="xcol">'+x+'</b> の玉の、時刻ごとの変位（右向きを上）。<br>横軸は時刻 <b class="tcol">t</b>、縦軸は変位 <b>y</b>。</div><div class="big">これを <b>y-t図</b> といいます</div>',
+        function(){ P.go(4); }, {top:LG.BAND, ylab:'y（変位、右向きを上）'});
+    }, 350);
+  }
+  function done(){
+    result('右の図が、線の場所の玉の <b>y-t図</b> です。打った点や予想の線と比べましょう。');
+    var sm=A.$('#lSum'); if(sm) sm.style.display='';
+    bindSum(); nav();
+  }
+  function bindSum(){
+    var tp=A.$('#lToPrac2'); if(tp) tp.onclick=function(){ A.learn.startPractice(2); };
+    var ot=A.$('#lOther'); if(ot) ot.onclick=function(){ S.reset(); S.enabled=true; s.x=null; A.lines=[]; A.emit('lines'); A.ytReveal=null; A.yt.renderBase(); P.go(4); };
+  }
+  if(S.recorded && A.naming.yt){ done(); }
+  nav();
+};
+
+/* ---------- 進め方 ---------- */
+P.go = function(k){
+  S.cancel(); A.stop();
+  if(raf){ cancelAnimationFrame(raf); raf=null; }
+  // 回している途中の矢印は、着地させておく
+  for(var b in vis.land){ if(vis.land[b]!=null && vis.land[b]>-Infinity) vis.land[b]=-Infinity; }
+  onIdle=null;
+  P.step=A.clamp(k,0,4);
+  ensure();
+  S.enabled=true; S.tapMode=false; S.predMode=false; S.onDot=null; S.onWrap=null;
+  S.showMine = P.step===4;
+  A.ytLocked=false; A.ytReveal=null; A.maxLines=1;
+  L.star=null; L.ghosts=[]; L.ball=null; L.trail=false; L.arrow=0; L.showT=true;
+  S.setDim(false);
+  mode.band=null; mode.graph=null;
+  if(P.step!==2){ vis.land={}; vis.connT0=null; }
+  if(P.step!==3) vis.hideBand=false;
+  if(P.step<4 && A.lines.length){ A.lines=[]; A.emit('lines'); }
+  vis.active=true;
+  A.tool=tool;
+  STEPS[P.step]();
+  if(P.step!==2 && P.step!==3 && !(P.step===4 && S.dotCount())) A.toStart();
+  A.view.layout();
+  L.refresh();
+  A.$('#stage').scrollTop=0;
+};
+P.start = function(){
+  var ol=A.$('#lSteps'); ol.innerHTML='';
+  NAMES.forEach(function(n,i){
+    var li=document.createElement('li'); li.dataset.step=i; li.textContent=n;
+    li.addEventListener('click',function(){ if(i<=P.reached && i!==P.step && !S.busy() && !raf) P.go(i); });
+    ol.appendChild(li);
+  });
+  P.go(Math.min(P.step, P.reached));
+};
+P.stop = function(){ vis.active=false; };
+
+P.init = function(){
+  A.$('#lNext').addEventListener('click',function(){
+    if(A.learn.part!==2) return;
+    if(P.step===4){ A.learn.home(); return; }
+    P.go(P.step+1);
+  });
+  A.$('#lBack').addEventListener('click',function(){ if(A.learn.part===2) P.go(P.step-1); });
+  A.$('#cvYt').addEventListener('pointerup',function(){ if(A.learn && A.learn.view==='steps' && A.learn.part===2) nav(); });
+};
+
+})(W);
+
 /* ========== 40-practice.js ========== */
 /* =========================================================
-   練習問題（第1部）A〜C（learn/03-practice.md、WAVE-L-F-40〜F-45）
+   練習問題（learn/03-practice.md、WAVE-L-F-40〜F-45）
+   第1部：A〜C。第2部：E1〜E3（縦波の横波表示と、密・疎）
    方眼の上に波を描き、答えはタップや選択で入れる。
    答え合わせでは波を実際に動かして、正解を描いて見せる。タイムアタックにはしない。
    振幅は縦7マス。T/4 ごとの値が 0、±5、±7 マスになるように作る（0.71 × 7 ≈ 4.95）。
@@ -2312,7 +2873,11 @@ var Q = A.practice = {};
 var AMP=7, COLS=24, TC=8, ROWS=8;          // 横24マス、y-t図は1周期を8マス、縦は ±8マス
 var XCOL='#5aa9ff', TCOL='#ff8a3d', MINE='#ff6fb5', PEN='#6fe3c1', OKC='#3fbf8a', NGC='#e0607a';
 var cvX, cvT, cx, ct, u=18, mb=20;           // 1マスの画素、下の余白（目盛りの文字）
-var set=[], idx=0, cur=null, anim=null;
+var set=[], idx=0, cur=null, anim=null, part=1;
+/* 第2部：上に玉の並びの帯（BR マス）、下に横波表示（±ER マス）。玉は横1マスごと。
+   E1・E2 は波長24マス・振幅2マス・位相45°刻み。答える玉は3マスごと（値は 0、±1.4、±2 マス）。 */
+var BR=4, ER=3, DENSE='#f2c230', SPARSE='#7fe7ef', PADX=0;   // PADX：端の玉もタップできるように左右にあける余白
+function isE(p){ return p && p.type.charAt(0)==='E'; }
 
 function rnd(n){ return Math.floor(Math.random()*n); }
 function pick(a){ return a[rnd(a.length)]; }
@@ -2351,7 +2916,36 @@ function makeC(){
   while(Math.abs(Math.cos(2*Math.PI*p.xP/p.lam+deg(p.phi)))<0.1);
   return p;
 }
-function newSet(){ return [makeA(), makeB(), makeA(), makeC(), makeA()]; }
+function makeE(type){
+  if(type==='E3'){
+    var p;
+    do{
+      var lam=pick([16,24]);
+      p={type:'E3', lam:lam, amp:lam===16?1.6:2, phi:90*rnd(4), dir:1};
+      var c=centersE(p);
+    } while(!c.dense.some(inside) || !c.sparse.some(inside));
+    return p;
+  }
+  var xs=[]; for(var x=0;x<=COLS;x+=3) xs.push(x);
+  return {type:type, lam:24, amp:2, phi:45*rnd(8), dir:1, xs:xs};
+}
+function inside(x){ return x>=2 && x<=COLS-2; }
+/* 縦波の変位（マス、右向きを正）。t=0 だけを使う */
+function sE(p, x){ return p.amp*Math.sin(2*Math.PI*x/p.lam + deg(p.phi)); }
+/* 密：変位が + から − へ横軸を横切るところ。疎：− から + */
+function centersE(p){
+  var out={dense:[], sparse:[]};
+  for(var x=0;x<=COLS;x++){
+    var th=((360*x/p.lam+p.phi)%360+360)%360;
+    if(Math.abs(th-180)<1e-6) out.dense.push(x);
+    if(Math.abs(th)<1e-6 || Math.abs(th-360)<1e-6) out.sparse.push(x);
+  }
+  return out;
+}
+function newSet(){
+  if(part===2) return [makeE('E1'), makeE('E2'), makeE('E2'), makeE('E3'), makeE('E3')];
+  return [makeA(), makeB(), makeA(), makeC(), makeA()];
+}
 
 /* ---------- 答え ---------- */
 function answerA(p){ return [0,1,2,3,4].map(function(i){ return Math.round(yAt(p,p.xP,i/4)); }); }
@@ -2365,15 +2959,17 @@ function velB(p, x){
 /* ---------- 大きさ ---------- */
 function layout(){
   var stage=A.$('#stage'), avail=stage.clientWidth-40;
-  var showT = cur && cur.type!=='B';
+  var showT = cur && cur.type!=='B' && !isE(cur);
   var cols = COLS + (showT? TC+1 : 0);
   var availH = stage.clientHeight - 64 - mb;      // 見出しと余白を除いた高さ
-  u = Math.floor(Math.min(avail/cols, availH/(2*ROWS), 26));
+  var rows = isE(cur) ? BR+2*ER : 2*ROWS;
+  u = Math.floor(Math.min(avail/cols, availH/rows, isE(cur)?34:26));
   u = Math.max(9,u);
-  size(cvX, COLS*u, 2*ROWS*u+mb);
+  PADX = isE(cur) ? Math.round(u*0.7) : 0;
+  size(cvX, COLS*u+2*PADX, rows*u+mb);
   size(cvT, TC*u+16, 2*ROWS*u+mb);
   // 見出しの文字で枠が広がって折り返さないように、枠の幅を図に合わせる
-  cvX.closest('.pane').style.width=(COLS*u)+'px';
+  cvX.closest('.pane').style.width=(COLS*u+2*PADX)+'px';
   A.$('#ptPane').style.width=(TC*u+16)+'px';
   A.show('#ptPane', showT);
   draw();
@@ -2413,6 +3009,7 @@ function arrow(ctx, x0, y0, dx, dy, color, w){
 }
 function draw(){
   if(!cur) return;
+  if(isE(cur)) return drawE();
   var p=cur, ctx=cx, w=cvX._w;
   grid(ctx, w, COLS);
   if(view.hint && p.type!=='C') curve(ctx, p, 1/8, {color:PEN, dash:[6,5], w:1.6});
@@ -2503,6 +3100,134 @@ function drawT(){
   }
   A.$('#ptHead').textContent='点P';
 }
+/* ---------- 第2部：玉の並びの帯と横波表示 ---------- */
+function eY(v){ return (BR+ER-v)*u; }              // 横波表示の変位（マス）→ 画素
+function arrowE(ctx,x0,y0,dx,dy,color,w){
+  var Ln=Math.hypot(dx,dy); if(Ln<2) return;
+  var hs=Math.min(8,Ln*0.55), ux=dx/Ln, uy=dy/Ln;
+  ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=w||2.2;
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0+dx-ux*hs*0.6,y0+dy-uy*hs*0.6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0+dx,y0+dy); ctx.lineTo(x0+dx-hs*ux+hs*0.5*uy,y0+dy-hs*uy-hs*0.5*ux); ctx.lineTo(x0+dx-hs*ux-hs*0.5*uy,y0+dy-hs*uy+hs*0.5*ux); ctx.fill();
+}
+function drawE(){
+  var p=cur, ctx=cx, w=COLS*u, bh=BR*u, gh=2*ER*u, yBall=1.5*u, yTick=2.6*u, y0=eY(0);
+  ctx.fillStyle='#0d1118'; ctx.fillRect(0,0,cvX._w,bh+gh+mb);
+  ctx.fillStyle='#111722'; ctx.fillRect(0,0,cvX._w,bh);
+  ctx.save(); ctx.translate(PADX,0);
+  // 帯
+  ctx.strokeStyle='#1d2531'; ctx.lineWidth=1;
+  for(var i=0;i<=COLS;i++){ ctx.beginPath(); ctx.moveTo(i*u+0.5,0); ctx.lineTo(i*u+0.5,bh+gh); ctx.stroke(); }
+  for(var j=0;j<=2*ER;j++){ ctx.beginPath(); ctx.moveTo(0,bh+j*u+0.5); ctx.lineTo(COLS*u,bh+j*u+0.5); ctx.stroke(); }
+  ctx.strokeStyle='#33405a'; ctx.beginPath(); ctx.moveTo(0,bh+0.5); ctx.lineTo(w,bh+0.5); ctx.stroke();
+  ctx.strokeStyle='#4a5a74'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(0,y0); ctx.lineTo(w,y0); ctx.stroke();
+  ctx.fillStyle='rgba(180,195,215,.7)'; ctx.font='11px system-ui'; ctx.textAlign='left'; ctx.textBaseline='top';
+  ctx.fillText('玉の並び', 4, 3);
+  ctx.textAlign='right'; ctx.fillStyle='#cfe0f5'; ctx.fillText('右向きのずれ → 上', w-6, bh+4);
+  var showBand = p.type!=='E3' || view.checked;
+  var a=view.a||0;               // 答え合わせのアニメーションの進み具合
+  if(!showBand){
+    ctx.fillStyle='rgba(180,195,215,.55)'; ctx.font='12px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('（答え合わせで、ここに玉の並びが出ます）', w/2, bh/2+4);
+  } else {
+    // 密・疎（E3 の答え合わせ）
+    if(p.type==='E3'){
+      var c=centersE(p);
+      [['dense',DENSE,'密'],['sparse',SPARSE,'疎']].forEach(function(k){
+        c[k[0]].forEach(function(x){
+          ctx.fillStyle=k[1]; ctx.globalAlpha=0.18; ctx.fillRect((x-1.2)*u,0,2.4*u,bh); ctx.globalAlpha=1;
+          ctx.strokeStyle=k[1]; ctx.setLineDash([3,3]); ctx.lineWidth=1.2;
+          ctx.beginPath(); ctx.moveTo(x*u,bh); ctx.lineTo(x*u,y0); ctx.stroke(); ctx.setLineDash([]);
+          ctx.font='bold 13px system-ui'; ctx.textAlign='center'; ctx.textBaseline='bottom'; ctx.fillStyle=k[1];
+          ctx.fillText(k[2], A.clamp(x*u,9,w-9), bh-2);
+        });
+      });
+    }
+    // つりあいの位置の目盛り線と玉
+    ctx.strokeStyle='rgba(150,175,210,.75)'; ctx.lineWidth=1.2;
+    for(var x=0;x<=COLS;x++){ ctx.beginPath(); ctx.moveTo(x*u,yTick-5); ctx.lineTo(x*u,yTick+5); ctx.stroke(); }
+    ctx.strokeStyle='rgba(150,160,178,.45)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(0,yBall); ctx.lineTo(w,yBall); ctx.stroke();
+    for(var x2=0;x2<=COLS;x2++){
+      var tgt=p.xs && p.xs.indexOf(x2)>=0;
+      ctx.fillStyle=tgt?XCOL:'#e9edf3';
+      ctx.beginPath(); ctx.arc((x2+sE(p,x2))*u, yBall, Math.max(2.5,u*(tgt?0.2:0.14)), 0, Math.PI*2); ctx.fill();
+    }
+  }
+  // 答える玉の列（E1・E2）
+  if(p.xs){
+    ctx.strokeStyle='rgba(90,169,255,.35)'; ctx.setLineDash([4,4]); ctx.lineWidth=1.2;
+    p.xs.forEach(function(x){ ctx.beginPath(); ctx.moveTo(x*u,yTick+6); ctx.lineTo(x*u,bh+gh); ctx.stroke(); });
+    ctx.setLineDash([]);
+    // 矢印：E1 は最初から。答え合わせでは伸びる（E2）→ 回る → 下に立つ
+    p.xs.forEach(function(x){
+      var d=sE(p,x)*u, grow=1, rot=0, drop=0;
+      if(view.checked || anim){
+        var k0 = p.type==='E2' ? 0.25 : 0;
+        grow = p.type==='E2' ? A.clamp(a/0.25,0,1) : 1;
+        rot = A.clamp((a-k0)/0.3,0,1); drop = A.clamp((a-k0-0.3)/0.3,0,1);
+      } else if(p.type==='E2') return;
+      if(drop>=1){
+        arrowE(ctx, x*u, y0, 0, -d, 'rgba(111,227,193,.85)', 2.2);
+        return;
+      }
+      var th=rot*Math.PI/2, yy=yTick+(y0-yTick)*drop;
+      arrowE(ctx, x*u, yy, d*grow*Math.cos(th), -d*grow*Math.sin(th), PEN, 2.4);
+    });
+  }
+  // 正しい横波表示（答え合わせ、または E3 の問題）
+  var showCurve = p.type==='E3' || (view.checked && a>=0.9) || view.hint&&false;
+  if(showCurve){
+    var upto = p.type==='E3' ? 1 : A.clamp((a-0.9)/0.1,0,1);
+    ctx.strokeStyle = p.type==='E3' ? '#e9edf3' : PEN; ctx.lineWidth=2.4; ctx.beginPath();
+    for(var i2=0;i2<=COLS*8*upto;i2++){ var xx=i2/8, yy2=eY(sE(p,xx)); if(i2) ctx.lineTo(xx*u,yy2); else ctx.moveTo(0,yy2); }
+    ctx.stroke();
+  }
+  // 打った点（E1・E2）
+  if(p.dots){
+    p.xs.forEach(function(x,i){
+      var v=p.dots[i]; if(v==null) return;
+      ctx.fillStyle=MINE; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(x*u, eY(v), Math.max(4,u*0.24), 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      if(view.checked && !anim){
+        var ok=Math.abs(v-sE(p,x))<0.6;
+        ctx.fillStyle=ok?OKC:NGC; ctx.font='bold 13px system-ui'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+        ctx.fillText(ok?'○':'×', A.clamp(x*u,8,w-8), eY(v)-8);
+      }
+    });
+  }
+  // タップした密・疎（E3）
+  if(p.marks){
+    p.marks.forEach(function(m){
+      var col=m.kind==='dense'?DENSE:SPARSE;
+      ctx.strokeStyle=col; ctx.lineWidth=2.4; ctx.beginPath(); ctx.arc(m.x*u,y0,Math.max(8,u*0.4),0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle=col; ctx.font='bold 13px system-ui'; ctx.textAlign='center'; ctx.textBaseline='top';
+      var lab=(m.kind==='dense'?'密':'疎')+(view.checked?(m.ok?' ○':' ×'):'');
+      ctx.fillText(lab, A.clamp(m.x*u,14,w-14), y0+Math.max(9,u*0.45));
+    });
+  }
+  // x の目盛り
+  ctx.fillStyle='rgba(170,205,245,.8)'; ctx.font='10px system-ui'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+  for(var k=0;k<=COLS;k+=4) ctx.fillText(String(k), k*u, bh+gh+mb-3);
+  ctx.restore();
+  A.$('#pxHead').textContent='t = 0';
+}
+/* 第2部の答え：E1・E2 は点を打つ、E3 は密→疎の順にタップ */
+function tapE(e){
+  if(!isE(cur) || view.checked || anim) return;
+  var r=cvX.getBoundingClientRect(), x=e.clientX-r.left-PADX, y=e.clientY-r.top, p=cur;
+  if(y < BR*u) return;
+  if(p.type==='E3'){
+    var kind = p.marks.length===0 ? 'dense' : (p.marks.length===1 ? 'sparse' : null);
+    if(!kind) return;
+    p.marks.push({kind:kind, x:A.clamp(Math.round(x/u),0,COLS)});
+  } else {
+    var best=-1, bd=1e9;
+    p.xs.forEach(function(xx,i){ var d=Math.abs(xx*u-x); if(d<bd){bd=d; best=i;} });
+    if(best<0 || bd>u*1.2) return;
+    p.dots[best]=A.clamp(Math.round((BR+ER)-y/u),-ER,ER);
+  }
+  draw(); panel();
+}
+
 function tcurve(ctx,p,upto,color){
   ctx.strokeStyle=color; ctx.lineWidth=2.2; ctx.beginPath();
   var n=Math.round(TC*8*upto);
@@ -2522,6 +3247,8 @@ function tapT(e){
 
 /* ---------- 説明欄 ---------- */
 function filled(){
+  if(cur.type==='E3') return cur.marks.length===2;
+  if(isE(cur)) return cur.dots.filter(function(v){return v!=null;}).length===cur.xs.length;
   if(cur.type==='A') return cur.dots.filter(function(v){return v!=null;}).length===5;
   if(cur.type==='B') return cur.ans.filter(function(v){return !!v;}).length===cur.pts.length;
   return cur.ans!=null;
@@ -2529,7 +3256,17 @@ function filled(){
 function panel(){
   var p=cur, b=A.$('#pBody'), html='';
   A.$('#pCount').textContent='問題 '+(idx+1)+' / '+set.length;
-  if(p.type==='A'){
+  if(p.type==='E1' || p.type==='E2'){
+    var nd=p.dots.filter(function(v){return v!=null;}).length;
+    html='<p>上の帯は、ある瞬間の縦波の玉の並びです。短い縦線は、それぞれの玉のつりあいの位置です。'+(p.type==='E1'?'緑の矢印が、つりあいの位置からのずれ（変位）です。':'')+'</p>'+
+      '<p><b>横波表示</b>を描きましょう。<b class="xcol">青い玉</b>（'+p.xs.length+'個）の真下で、下の方眼をタップします。右向きのずれは<b>上</b>、左向きのずれは<b>下</b>です。</p>'+
+      '<p class="small">打った点：'+nd+' / '+p.xs.length+'　<button class="btn sm" id="pClr">打ち直す</button></p>';
+  } else if(p.type==='E3'){
+    var nm=p.marks.length;
+    html='<p>縦波の横波表示（右向きの変位を上）が示されています。玉の並びは隠してあります。</p>'+
+      (view.checked?'':'<p><b>'+(nm===0?'<span style="color:'+DENSE+'">密</span>の場所を1つタップしましょう。':(nm===1?'つぎに、<span style="color:'+SPARSE+'">疎</span>の場所を1つタップしましょう。':'「答え合わせ」を押しましょう。'))+'</b></p>'+
+      '<p class="small"><button class="btn sm" id="pClr">打ち直す</button></p>');
+  } else if(p.type==='A'){
     html='<p>t = 0 の波の形（y-x図）と、波の進む向き（矢印）が示されています。</p>'+
       '<p><b class="xcol">点P</b> の y-t図を描きましょう。右の図の <b class="tcol">t = 0、T/4、T/2、3T/4、T</b> の5か所に、点Pの高さをタップします。</p>'+
       '<p class="small">打った点：'+p.dots.filter(function(v){return v!=null;}).length+' / 5　<button class="btn sm" id="pClr">打ち直す</button></p>';
@@ -2551,12 +3288,19 @@ function panel(){
         return '<button class="btn sm'+c+'" data-v="'+o[0]+'">'+o[1]+'</button>';
       }).join('')+'</div>';
   }
-  if(view.hint){
+  if(view.hint && isE(p)){
+    html+='<p class="mut small">ヒント：'+(p.type==='E3'?'横波表示から、それぞれの玉が右と左のどちらにずれているかを読みましょう。両側の玉が近づいてくるところが密です。':
+      '玉が、つりあいの位置（短い縦線）から右へ何マスずれているかを数えましょう。右へ2マスなら、横軸から上へ2マスです。')+'</p>';
+  } else if(view.hint){
     html+='<p class="mut small">ヒント：'+(p.type==='C'?'y-t図で、点Pは t = 0 のあと上がる？下がる？ それと同じ動きになるのは、y-x図の波をどちらへずらしたときか考えましょう。':'点線は、少し後（t = T/8）の波の形です。')+'</p>';
   }
   html+='<div class="result" id="pRes">'+(view.res||'')+'</div>';
   b.innerHTML=html;
-  var clr=A.$('#pClr'); if(clr) clr.addEventListener('click',function(){ p.dots=[null,null,null,null,null]; draw(); panel(); });
+  var clr=A.$('#pClr'); if(clr) clr.addEventListener('click',function(){
+    if(view.checked) return;
+    if(p.type==='E3') p.marks=[]; else if(isE(p)) p.dots=p.xs.map(function(){return null;}); else p.dots=[null,null,null,null,null];
+    draw(); panel(); });
+  if(clr) clr.disabled=view.checked;
   A.$$('#pBody .seg').forEach(function(seg){
     A.$$('button',seg).forEach(function(bt){ bt.addEventListener('click',function(){
       if(view.checked) return; p.ans[+seg.dataset.i]=bt.dataset.v; panel(); }); });
@@ -2587,7 +3331,22 @@ async function check(){
   if(!filled()) return;
   A.$('#pCheck').disabled=true;
   var ok;
-  if(p.type==='A'){
+  if(p.type==='E1' || p.type==='E2'){
+    var nE=0; p.xs.forEach(function(x,i){ if(Math.abs(p.dots[i]-sE(p,x))<0.6) nE++; });
+    ok = nE===p.xs.length;
+    view.checked=true;
+    await play(p.type==='E2'?3600:2800, 1, function(k){ view.a=k; draw(); });
+    view.a=1;
+    view.res=(ok?'<span class="okt">○ 正解</span>':'<span class="ngt">× おしい</span>')+'　'+p.xs.length+'点中 '+nE+' 点が合っています（半マスまでのずれは合っているとします）。<br><span class="small mut">'+
+      (p.type==='E2'?'玉から矢印（ずれ）を出し、':'')+'矢印を 90° 回して下に立てました。緑の線が横波表示です。</span>';
+  } else if(p.type==='E3'){
+    var c=centersE(p), nOk=0;
+    p.marks.forEach(function(m){ m.ok = c[m.kind].some(function(x){ return Math.abs(x-m.x)<=1; }); if(m.ok) nOk++; });
+    ok = nOk===2;
+    view.checked=true; view.a=1;
+    view.res=(ok?'<span class="okt">○ 正解</span>':'<span class="ngt">× おしい</span>')+'　密：'+(p.marks[0].ok?'○':'×')+'、疎：'+(p.marks[1].ok?'○':'×')+
+      '<br><span class="small mut">上に玉の並びを出しました。横軸を右下がりに横切るところが密、右上がりに横切るところが疎です。</span>';
+  } else if(p.type==='A'){
     var ans=answerA(p), n=0;
     p.dots.forEach(function(v,i){ if(Math.abs(v-ans[i])<=1) n++; });
     ok = n===5;
@@ -2619,6 +3378,9 @@ function show(i){
   if(cur.type==='A') cur.dots=[null,null,null,null,null];
   if(cur.type==='B') cur.ans=cur.pts.map(function(){return null;});
   if(cur.type==='C') cur.ans=null;
+  if(cur.type==='E1' || cur.type==='E2') cur.dots=cur.xs.map(function(){return null;});
+  if(cur.type==='E3') cur.marks=[];
+  A.$('#pxHeadSub').textContent = isE(cur) ? (cur.type==='E3' ? 'の 横波表示' : 'の 縦波と横波表示') : 'の y-x図';
   A.$('#pxSub').textContent = cur.type==='C' ? '（波の進む向きは答えのあとで表示）' : '';
   A.$('#ptSub').textContent = cur.type==='A' ? '5か所に点を打つ' : '';
   A.show('#pNav',true);
@@ -2634,20 +3396,25 @@ function finish(){
     '<button class="btn" id="pNew">新しい問題で</button></div>'+
     '<div class="row"><button class="btn sm" id="pToMenu">メニューへ</button></div>';
   if(wrong.length) A.$('#pRetry').addEventListener('click',function(){
-    set=wrong.map(function(p){ var c={}; for(var k in p) if(k!=='ok'&&k!=='dots'&&k!=='ans') c[k]=p[k]; return c; }); show(0); });
+    set=wrong.map(function(p){ var c={}; for(var k in p) if(k!=='ok'&&k!=='dots'&&k!=='ans'&&k!=='marks') c[k]=p[k]; return c; }); show(0); });
   A.$('#pNew').addEventListener('click',function(){ Q.start(); });
   A.$('#pToMenu').addEventListener('click',function(){ A.learn.home(); });
   var ctx=cx; ctx.fillStyle='#0d1118'; ctx.fillRect(0,0,cvX._w,cvX._h);
   A.show('#ptPane',false);
 }
 
-Q.start = function(){ set=newSet(); show(0); };
+Q.start = function(pt){ if(pt) part=pt; set=newSet(); show(0); };
 Q.stop = function(){ anim=null; };
+/* 動作確認用（画面からは使わない） */
+Q._cur=function(){ return cur; }; Q._u=function(){ return u; }; Q._pad=function(){ return PADX; };
+Q._centers=function(){ return centersE(cur); };
+Q._ans=function(){ return cur.xs.map(function(x){ return sE(cur,x); }); };
 Q.relayout = function(){ if(cur) layout(); };
 
 Q.init = function(){
   cvX=A.$('#cvPx'); cvT=A.$('#cvPt'); cx=cvX.getContext('2d'); ct=cvT.getContext('2d');
   cvT.addEventListener('pointerdown',tapT);
+  cvX.addEventListener('pointerdown',tapE);
   A.$('#pCheck').addEventListener('click',check);
   A.$('#pNext').addEventListener('click',function(){ if(idx>=set.length-1) finish(); else show(idx+1); });
   A.$('#pHint').addEventListener('click',function(){ view.hint=true; draw(); panel(); });
@@ -2663,7 +3430,7 @@ Q.init = function(){
    ========================================================= */
 (function(A){
 'use strict';
-var Lr = A.learn = {view:'home'};
+var Lr = A.learn = {view:'home', part:1};
 
 function panes(v){
   Lr.view=v;
@@ -2674,23 +3441,26 @@ function panes(v){
   var vis = v==='steps' && !!A.src;
   A.show('#viewRow', vis); A.show('#empty', v==='home');
   if(v!=='steps') A.show('#transport', false);
-  A.$('#srcName').textContent = v==='steps' ? '第1部　横波' : (v==='practice' ? '練習問題（第1部）' : '');
+  var pn = Lr.part===2 ? '第2部' : '第1部';
+  A.$('#srcName').textContent = v==='steps' ? (Lr.part===2 ? '第2部　縦波' : '第1部　横波') : (v==='practice' ? '練習問題（'+pn+'）' : '');
 }
 Lr.home = function(){
   A.study.cancel(); A.stop(); A.practice.stop();
   panes('home');
 };
-Lr.startSteps = function(){
-  A.practice.stop();
+Lr.startSteps = function(part){
+  A.practice.stop(); A.study.cancel(); A.stop();
+  Lr.part = part===2 ? 2 : 1;
   panes('steps');
-  A.part1.start();
+  (Lr.part===2 ? A.part2 : A.part1).start();
   A.show('#viewRow', true); A.show('#empty', false);
   A.view.layout();
 };
-Lr.startPractice = function(){
+Lr.startPractice = function(part){
   A.study.cancel(); A.stop();
+  Lr.part = part===2 ? 2 : 1;
   panes('practice');
-  A.practice.start();
+  A.practice.start(Lr.part);
 };
 
 function setPanel(open){
@@ -2709,9 +3479,12 @@ function boot(){
   A.labels.init();
   A.naming.init();
   A.part1.init();
+  A.part2.init();
   A.practice.init();
-  A.$('#goPart1').addEventListener('click',Lr.startSteps);
-  A.$('#goPractice1').addEventListener('click',Lr.startPractice);
+  A.$('#goPart1').addEventListener('click',function(){ Lr.startSteps(1); });
+  A.$('#goPractice1').addEventListener('click',function(){ Lr.startPractice(1); });
+  A.$('#goPart2').addEventListener('click',function(){ Lr.startSteps(2); });
+  A.$('#goPractice2').addEventListener('click',function(){ Lr.startPractice(2); });
   A.$('#btnHome').addEventListener('click',Lr.home);
   A.$('#btnPanel').addEventListener('click',function(){ setPanel(document.body.classList.contains('panel-closed')); });
   panes('home');

@@ -10,12 +10,19 @@ var layer, cv, card;
 
 function reduce(){ return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
 
-/* which: 'yx' | 'yt'。html はカードの中身。閉じたら onClose */
-N.show = function(which, html, onClose){
+/* which: 'yx' | 'yt'。html はカードの中身。閉じたら onClose
+   opt（第2部）：top = 図の上の端（画像の縦の位置。上の帯を除くとき）、key = 名前が付いた印の名前、ylab = 縦軸の名前 */
+var OPT={};
+N.show = function(which, html, onClose, opt){
   A.stop();
+  OPT=opt||{};
   var target = which==='yx' ? A.$('#cvVid') : A.$('#ytWrap');
   var r = target.getBoundingClientRect();
   if(which==='yt'){ var c=A.$('#cvYt').getBoundingClientRect(); r={left:r.left, top:r.top, right:Math.min(r.right,c.right), bottom:r.bottom, width:Math.min(r.right,c.right)-r.left, height:r.height}; }
+  if(OPT.top){
+    var dy = which==='yx' ? A.view.sy2c(OPT.top) : A.yt.y2c(OPT.top);
+    r={left:r.left, top:r.top+dy, right:r.right, bottom:r.bottom, width:r.width, height:r.height-dy};
+  }
   var W=window.innerWidth, H=window.innerHeight, d=A.dpr();
   cv.width=Math.round(W*d); cv.height=Math.round(H*d); cv.style.width=W+'px'; cv.style.height=H+'px';
   var ctx=cv.getContext('2d'); ctx.setTransform(d,0,0,d,0,0);
@@ -57,7 +64,7 @@ N.show = function(which, html, onClose){
   function close(){
     if(!N.open) return;
     N.open=false; A.show(layer,false);
-    N[which]=true;
+    N[OPT.key||which]=true;
     if(A.labels) A.labels.refresh();
     if(onClose) onClose();
   }
@@ -97,8 +104,9 @@ function trace(ctx, pts, k){
 /* 横軸と縦軸（矢印付き）が伸びる */
 function axes(ctx, which, r, k){
   var y0, x0=r.left+10;
-  if(which==='yx'){ y0=A.$('#cvVid').getBoundingClientRect().top+A.view.sy2c(A.src.H/2); }
-  else { y0=A.$('#cvYt').getBoundingClientRect().top+A.yt.y2c(A.src.H/2); }
+  var sy0 = A.src.y0!=null ? A.src.y0 : A.src.H/2;
+  if(which==='yx'){ y0=A.$('#cvVid').getBoundingClientRect().top+A.view.sy2c(sy0); }
+  else { y0=A.$('#cvYt').getBoundingClientRect().top+A.yt.y2c(sy0); }
   var xlab = which==='yx' ? 'x（場所）' : 't（時刻）';
   var xcol = which==='yx' ? '#5aa9ff' : '#ff8a3d';
   ctx.lineWidth=2.2;
@@ -111,7 +119,7 @@ function axes(ctx, which, r, k){
   var yTop=y0-(y0-r.top-12)*k, yBot=y0+(r.top+r.height-12-y0)*k;
   ctx.strokeStyle='#e9edf3'; ctx.fillStyle='#e9edf3';
   ctx.beginPath(); ctx.moveTo(x0,yBot); ctx.lineTo(x0,yTop); ctx.stroke();
-  if(k>0.95){ head(ctx,x0,yTop,0,-1); ctx.font='bold 13px system-ui'; ctx.textAlign='left'; ctx.textBaseline='top'; ctx.fillText('y（変位）', x0+6, yTop-2); }
+  if(k>0.95){ head(ctx,x0,yTop,0,-1); ctx.font='bold 13px system-ui'; ctx.textAlign='left'; ctx.textBaseline='top'; ctx.fillText(OPT.ylab||'y（変位）', x0+6, yTop-2); }
 }
 function head(ctx,x,y,ux,uy){
   ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-9*ux+5*uy, y-9*uy-5*ux); ctx.lineTo(x-9*ux-5*uy, y-9*uy+5*ux); ctx.fill();

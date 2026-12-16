@@ -15,8 +15,9 @@ G.cm = function(px){ return px*100/PXM; };
 function smooth(e){ e=A.clamp(e,0,1); return e*e*(3-2*e); }
 
 /* fn(x, t) は上向きを正とした変位（画素） */
-function render(fn, n, look){
-  var cv=A.canvas(WID,HEI), ctx=cv.getContext('2d',{willReadFrequently:true}), frames=[], y0=G.Y0;
+function render(fn, n, look, HH, Y0){
+  var HEI=HH||G.H;
+  var cv=A.canvas(WID,HEI), ctx=cv.getContext('2d',{willReadFrequently:true}), frames=[], y0=Y0||G.Y0;
   var noise=null;
   if(look==='real'){
     noise=A.canvas(WID,HEI); var nc=noise.getContext('2d'), im=nc.createImageData(WID,HEI);
@@ -62,11 +63,19 @@ function pulse(x,t){
   return 0;
 }
 
+/* 縦波（第2部、learn/02）。右向きのずれを正とする。
+   フレームには下の段の横波表示だけを描き、上の帯（玉の並び）は重ね描きで描く。
+   帯をフレームに入れないのは、y-t図を縦の画素列から作るため（帯の玉が y-t図に写り込まないように）。
+   玉どうしが追い越さないように、振幅 × 波数 < 1 にする（15 × 2π/160 ≈ 0.59）。 */
+var LG = G.LONG = {H:144, BAND:52, BALLY:20, TICKY:29, Y0:91, AMP:15, GRID:5};
+function longi(x,t){ return LG.AMP*Math.sin(2*Math.PI*(x/LAM - t/T)); }
+
 var DEFS = {
   right:{ name:'右へ進む波', fn:sine(1),  dur:2*T, v:LAM/T },
   left: { name:'左へ進む波', fn:sine(-1), dur:2*T, v:LAM/T },
   pulse:{ name:'1つだけ伝わる山', fn:pulse, dur:6.5, v:VP },
-  fake: { name:'実写（仮の素材）', fn:sine(1), dur:2*T, v:LAM/T, look:'real' }
+  fake: { name:'実写（仮の素材）', fn:sine(1), dur:2*T, v:LAM/T, look:'real' },
+  long: { name:'縦波', fn:longi, dur:2*T, v:LAM/T, H:LG.H, y0:LG.Y0 }
 };
 G.def = function(id){ return DEFS[id]; };
 
@@ -74,10 +83,11 @@ G.def = function(id){ return DEFS[id]; };
 var cache={};
 G.open = function(id){
   var d=DEFS[id];
-  if(!cache[id]) cache[id]=render(d.fn, Math.round(d.dur*FPS), d.look);
-  var src={kind:'sample', id:id, name:d.name, W:WID, H:HEI, frames:cache[id], times:null, fps:FPS,
-    slow:1, pxPerM:PXM, light:false, unit:'s', v:d.v/PXM, colPx:10, fn:d.fn,
-    yAt:function(f,x){ return G.Y0 - d.fn(x, f/FPS); }};
+  var y0=d.y0||G.Y0;
+  if(!cache[id]) cache[id]=render(d.fn, Math.round(d.dur*FPS), d.look, d.H, y0);
+  var src={kind:'sample', id:id, name:d.name, W:WID, H:d.H||HEI, frames:cache[id], times:null, fps:FPS,
+    slow:1, pxPerM:PXM, light:false, unit:'s', v:d.v/PXM, colPx:10, fn:d.fn, y0:y0,
+    yAt:function(f,x){ return y0 - d.fn(x, f/FPS); }};
   if(d.look==='real') src.yAt=null;      // 実写の見た目のものは画像から読む
   A.setSource(src);
   return src;

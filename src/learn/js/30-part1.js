@@ -50,7 +50,7 @@ var tool = {
 function showYt(on){ A.$('#ytPane').classList.toggle('off',!on); }
 function transport(on){ A.show('#transport',on); }
 function setLine(x){ A.lines=[{x:x}]; A.emit('lines'); }
-function ensure(id){ if(!A.src || A.src.id!==id){ G.open(id); S.reset(); S.enabled=true; return true; } return false; }
+function ensure(id){ if(!A.src || A.src.id!==id){ G.open(id); S.reset(); S.enabled=true; A.lines=[]; A.emit('lines'); return true; } return false; }
 function nearestBall(x){ var b=G.BALLS[0]; G.BALLS.forEach(function(v){ if(Math.abs(v-x)<Math.abs(b-x)) b=v; }); return b; }
 /* 線の場所が t=0 のあと最初に山（いちばん上）になるコマ */
 function firstCrest(x, from){
@@ -530,7 +530,7 @@ P.go = function(k){
   // ステップに入るときの共通の状態
   S.enabled=true; S.tapMode=false; S.predMode=false; S.onDot=null; S.onWrap=null;
   S.showMine = P.step<=4;
-  A.ytLocked=false; A.ytReveal=null; L.star=null; L.ghosts=[]; mode.vid=null; mode.yt=null;
+  A.ytLocked=false; A.ytReveal=null; L.star=null; L.ghosts=[]; L.subT=null; mode.vid=null; mode.yt=null;
   if(P.step!==2 && P.step!==3 && P.step!==4) S.setDim(false);
   A.tool=tool;
   STEPS[P.step]();
@@ -551,15 +551,16 @@ P.start = function(){
 
 P.init = function(){
   A.$('#lNext').addEventListener('click',function(){
+    if(A.learn.part!==1) return;
     if(P.step===9){ A.learn.home(); return; }
     P.go(P.step+1);
   });
-  A.$('#lBack').addEventListener('click',function(){ P.go(P.step-1); });
+  A.$('#lBack').addEventListener('click',function(){ if(A.learn.part===1) P.go(P.step-1); });
   // 予想を描き終えたら「次へ」を見直す
-  A.$('#cvYt').addEventListener('pointerup',function(){ if(A.learn && A.learn.view==='steps' && P.step===3) nav(); });
+  A.$('#cvYt').addEventListener('pointerup',function(){ if(A.learn && A.learn.view==='steps' && A.learn.part===1 && P.step===3) nav(); });
   // ステップ8：線を置いたら、ボタンを使えるようにする
   A.on('lines',function(){
-    if(!A.learn || A.learn.view!=='steps' || P.step!==9) return;
+    if(!A.learn || A.learn.view!=='steps' || A.learn.part!==1 || P.step!==9) return;
     var d=A.$('#lDim8'), r=A.$('#lRec8');
     if(d) d.disabled=!A.lines.length;
     if(r) r.disabled=!A.lines.length || S.busy();

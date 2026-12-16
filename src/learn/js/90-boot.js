@@ -3,7 +3,7 @@
    ========================================================= */
 (function(A){
 'use strict';
-var Lr = A.learn = {view:'home'};
+var Lr = A.learn = {view:'home', part:1};
 
 function panes(v){
   Lr.view=v;
@@ -14,23 +14,26 @@ function panes(v){
   var vis = v==='steps' && !!A.src;
   A.show('#viewRow', vis); A.show('#empty', v==='home');
   if(v!=='steps') A.show('#transport', false);
-  A.$('#srcName').textContent = v==='steps' ? '第1部　横波' : (v==='practice' ? '練習問題（第1部）' : '');
+  var pn = Lr.part===2 ? '第2部' : '第1部';
+  A.$('#srcName').textContent = v==='steps' ? (Lr.part===2 ? '第2部　縦波' : '第1部　横波') : (v==='practice' ? '練習問題（'+pn+'）' : '');
 }
 Lr.home = function(){
   A.study.cancel(); A.stop(); A.practice.stop();
   panes('home');
 };
-Lr.startSteps = function(){
-  A.practice.stop();
+Lr.startSteps = function(part){
+  A.practice.stop(); A.study.cancel(); A.stop();
+  Lr.part = part===2 ? 2 : 1;
   panes('steps');
-  A.part1.start();
+  (Lr.part===2 ? A.part2 : A.part1).start();
   A.show('#viewRow', true); A.show('#empty', false);
   A.view.layout();
 };
-Lr.startPractice = function(){
+Lr.startPractice = function(part){
   A.study.cancel(); A.stop();
+  Lr.part = part===2 ? 2 : 1;
   panes('practice');
-  A.practice.start();
+  A.practice.start(Lr.part);
 };
 
 function setPanel(open){
@@ -49,9 +52,12 @@ function boot(){
   A.labels.init();
   A.naming.init();
   A.part1.init();
+  A.part2.init();
   A.practice.init();
-  A.$('#goPart1').addEventListener('click',Lr.startSteps);
-  A.$('#goPractice1').addEventListener('click',Lr.startPractice);
+  A.$('#goPart1').addEventListener('click',function(){ Lr.startSteps(1); });
+  A.$('#goPractice1').addEventListener('click',function(){ Lr.startPractice(1); });
+  A.$('#goPart2').addEventListener('click',function(){ Lr.startSteps(2); });
+  A.$('#goPractice2').addEventListener('click',function(){ Lr.startPractice(2); });
   A.$('#btnHome').addEventListener('click',Lr.home);
   A.$('#btnPanel').addEventListener('click',function(){ setPanel(document.body.classList.contains('panel-closed')); });
   panes('home');

@@ -5,7 +5,7 @@
 - 入口は2つ（WAVE-N-13）
   - **探究版**（このページ）：自分たちで撮った動画と作図の連番で調べる
   - **学ぶ版**（[learn/](learn/)）：アプリの中で作った波で、y-x図と y-t図の行き来をステップで学ぶ
-- 段階：探究版は試作版、学ぶ版は第1部と練習問題A〜Cの試作版。仕様は 0.4。実機での確認はこれから（[docs/README.md](docs/README.md) の「引き継ぎ」）。
+- 段階：探究版は試作版、学ぶ版は第1部・第2部と練習問題（A〜C、E1〜E3）の試作版。仕様は 0.5。実機での確認はこれから（[docs/README.md](docs/README.md) の「引き継ぎ」）。
 - 仕様書：[docs/README.md](docs/README.md)
 - 共通の前提：[docs/common/](docs/common/)（全アプリ共通の仕様書群からの写し）
 
@@ -70,10 +70,12 @@ python3 build.py      # src/ をまとめて index.html と learn/index.html を
 │       └── js/
 │           ├── 10-gen.js       サンプルの生成、実写の読み込み
 │           ├── 20-labels.js    x・t の見出しと目盛り
-│           ├── 30-part1.js     第1部「横波」ステップ0〜8
-│           ├── 40-practice.js  練習問題 A〜C
+│           ├── 25-name.js      名前を付けるカード
+│           ├── 30-part1.js     第1部「横波」ステップ0〜9
+│           ├── 35-part2.js     第2部「縦波」ステップL0〜L4
+│           ├── 40-practice.js  練習問題 A〜C、E1〜E3
 │           └── 90-boot.js      メニューと起動
-├── samples/           実写（real-wave.mp4 を置くと、学ぶ版のステップ8と探究版のサンプル5で使う）
+├── samples/           実写（real-wave.mp4 を置くと、学ぶ版のステップ9と探究版のサンプル5で使う）
 └── docs/              仕様書
 ```
 
