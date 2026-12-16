@@ -496,8 +496,8 @@ STEPS[9]=function(){
   function draw(){
     var fake=A.src && A.src.id==='fake';
     body((fake?'<p class="mut small">（実写の動画はまだ用意されていないため、仮の素材を表示しています）</p>':'')+
-      '<p>ウェーブマシンの波です。これまでと同じことを、実写でやってみましょう。</p>'+
-      '<ol class="small"><li>左の<b>y-x図</b>で、棒の先の玉をタップして線を置く</li><li>「その場所だけを残す」</li><li>「記録をはじめる」</li></ol>'+
+      '<p>ウェーブマシンの波です。棒の先の明るい部分が、これまでの玉にあたります。これまでと同じことを、実写でやってみましょう。</p>'+
+      '<ol class="small"><li>左の<b>y-x図</b>で、棒の先をタップして線を置く</li><li>「その場所だけを残す」</li><li>「記録をはじめる」</li></ol>'+
       '<div class="row"><button class="btn" id="lDim8"></button><button class="btn primary" id="lRec8">記録をはじめる</button></div>'+
       '<div class="q" id="lEnd8"'+(s.recorded?'':' style="display:none"')+'><b>おつかれさまでした。</b>'+
       '<p class="small">自分たちで撮った動画でも、同じことができます。</p>'+
