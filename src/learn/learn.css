@@ -76,3 +76,7 @@
 .namecard .big{font-size:1.35rem;font-weight:800;margin-top:6px;color:#fff}
 .namecard .big b{color:#6fe3c1}
 .bigbtn{font-size:1.1rem;padding:10px 22px}
+
+/* ステップの番号は項目ごとに持たせる（背の低い画面で他の項目を隠しても番号がずれないように） */
+#lSteps li::before{content:attr(data-step)}
+#lSteps li.done::before{content:"✓"}

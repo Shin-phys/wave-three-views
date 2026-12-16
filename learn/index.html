@@ -260,6 +260,10 @@ details.teacher summary{cursor:pointer;color:var(--mut);font-size:.9rem;min-heig
 .namecard .big b{color:#6fe3c1}
 .bigbtn{font-size:1.1rem;padding:10px 22px}
 
+/* ステップの番号は項目ごとに持たせる（背の低い画面で他の項目を隠しても番号がずれないように） */
+#lSteps li::before{content:attr(data-step)}
+#lSteps li.done::before{content:"✓"}
+
 </style>
 </head>
 <body class="learn">
@@ -1478,7 +1482,7 @@ function grab(url, meta, onProg){
    ========================================================= */
 (function(A){
 'use strict';
-var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null};
+var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[]};
 var XCOL='#5aa9ff', TCOL='#ff8a3d', MINE='#ff6fb5';
 
 /* 学ぶ版では、2本目の線を紫にする（オレンジは時刻 t に使うため） */
@@ -1524,6 +1528,17 @@ function drawVid(ctx, V){
       ctx.beginPath(); ctx.moveTo(cx,H); ctx.lineTo(cx,H-6); ctx.stroke();
       if(k>0) ctx.fillText((k*10)+' cm', cx+2, H-1);
     }
+  }
+  // 前に止めた瞬間の y-x図をうすく重ねる（ステップ0）
+  if(L.ghosts.length && s.yAt){
+    L.ghosts.forEach(function(gf){
+      ctx.save(); ctx.strokeStyle='rgba(255,138,61,.55)'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      for(var gx=0; gx<=s.W; gx+=2){ var gy=V.sy2c(s.yAt(gf,gx)), cxx=V.sx2c(gx); if(gx) ctx.lineTo(cxx,gy); else ctx.moveTo(cxx,gy); }
+      ctx.stroke(); ctx.restore();
+      ctx.fillStyle='rgba(255,170,110,.95)'; ctx.font='11px system-ui'; ctx.textAlign='right'; ctx.textBaseline='top';
+      ctx.fillText('点線：1回目に止めた t = '+A.timeOf(gf).toFixed(2)+' s', V.cssW-8, 6);
+    });
   }
   // 位置線の足元に x
   A.lines.forEach(function(l,i){
@@ -1813,6 +1828,7 @@ STEPS[0]=function(){
   ensure('right'); A.lines=[]; A.emit('lines');
   var s=st[0]=st[0]||{stops:0};
   L.showT=true; L.showX=false; L.ball=null; L.trail=false; L.arrow=0;
+  L.ghosts = s.first!=null ? [s.first] : [];
   showYt(false); transport(false);
   mode.vid=function(){ return true; };
   function draw(){
@@ -1829,8 +1845,13 @@ STEPS[0]=function(){
       var t=A.timeOf(A.cur).toFixed(2);
       var html = s.stops===0 ?
         '<div>時刻 <b class="tcol">t = '+t+' s</b> の、波の形。<br>横軸は場所 <b class="xcol">x</b>、縦軸はつりあいの位置からのずれ（変位）<b>y</b>。</div><div class="big">これを <b>y-x図</b> といいます</div>' :
-        '<div>時刻 <b class="tcol">t = '+t+' s</b> の、波の形。</div><div class="big">これも <b>y-x図</b> です</div>';
-      A.naming.show('yx', html, function(){ s.stops++; draw(); nav(); });
+        '<div>時刻 <b class="tcol">t = '+t+' s</b> の、波の形。</div><div class="big">これも <b>y-x図</b> です</div>'+
+        (s.first!=null ? '<div class="small mut" style="margin-top:6px">うすい点線は、1回目に止めた t = '+A.timeOf(s.first).toFixed(2)+' s の y-x図です。</div>' : '');
+      var fNow=A.cur;
+      A.naming.show('yx', html, function(){
+        if(s.first==null){ s.first=fNow; L.ghosts=[fNow]; A.view.renderOv(); }   // 1回目の形をうすく残す
+        s.stops++; draw(); nav();
+      });
     });
     nav();
   }
@@ -1878,11 +1899,13 @@ STEPS[2]=function(){
   mode.vid=function(){ return true; };       // 線は動かさない
   body('<p>選んだ玉の場所に、縦の線を置きました。</p>'+
     '<p>「その場所だけを残す」を押して、▶ で再生しましょう。</p>'+
-    '<button class="btn" id="lDim"></button>');
+    '<button class="btn" id="lDim"></button>'+
+    '<div class="q" id="lSolve2"'+(s.dimmed?'':' style="display:none"')+'><b>確かめよう</b>'+
+    '<p>▶ で再生して、この場所の玉は<b>上下に動くだけ</b>で、右へは進んでいかないことを確かめましょう。</p></div>');
   var btn=A.$('#lDim');
   var lab=function(){ btn.textContent=S.dimOn()?'全体を見る':'その場所だけを残す'; };
   lab();
-  btn.addEventListener('click',function(){ S.setDim(!S.dimOn()); lab(); s.dimmed=true; nav(); });
+  btn.addEventListener('click',function(){ S.setDim(!S.dimOn()); lab(); s.dimmed=true; A.$('#lSolve2').style.display=''; nav(); });
   nav();
 };
 
@@ -1955,40 +1978,63 @@ STEPS[5]=function(){
   showYt(true); transport(true);
   S.tapMode=false; S.predMode=false; S.showMine=false; A.ytLocked=false; A.ytReveal=null;
   S.setDim(false);
-  var fc=firstCrest(x, 8); if(fc<0) fc=firstCrest(x,0);
+  var T4=Math.round(G.T*G.FPS/4), N=A.N();
+  /* 基本：★は山。発展：★は変位0（上がっていく途中）。候補は★の瞬間と、そこから T/4、T/2 ずらした瞬間 */
+  function setup(kind){
+    var q=s[kind]=s[kind]||{};
+    if(q.f==null){
+      q.f = kind==='adv' ? firstZeroUp(x, 8) : firstCrest(x, 8);
+      if(q.f<0) q.f = kind==='adv' ? firstZeroUp(x,0) : firstCrest(x,0);
+      q.cands=shuffle([q.f, (q.f+T4)%N, (q.f+2*T4)%N]);
+    }
+    return q;
+  }
+  var kind = s.mode || 'basic', qz=setup(kind), fc=qz.f;
   L.star={f:fc, y:G.Y0-G.disp(fc,x)};
-  var T4=Math.round(G.T*G.FPS/4);
-  if(!s.cands){ s.cands=[fc, (fc+T4)%A.N(), (fc+2*T4)%A.N()]; shuffle(s.cands); }
   mode.vid=function(){ return true; };
   mode.yt=function(p){
     var f=Math.floor(A.yt.c2f(p.cx));
-    if(Math.abs(f-fc)<=2){ s.checked=true; A.stop(); A.goto(fc); result(resText()+'<br>y-x図が★の瞬間に切り替わりました。'); nav(); return true; }
+    if(Math.abs(f-fc)<=2){ A.stop(); A.goto(fc); result(resText()+'<br>y-x図が ★ の瞬間に切り替わりました。'); nav(); return true; }
     return false;
   };
-  body('<div class="q"><b>右の y-t図の ★ の瞬間、y-x図はどんな形でしょう？</b><div class="cands" id="c4"></div></div>'+
+  var title = kind==='adv' ?
+    '発展：右の y-t図の ★ の瞬間（変位が0で、これから上がっていくところ）、y-x図はどんな形でしょう？' :
+    '右の y-t図の ★ の瞬間、y-x図はどんな形でしょう？';
+  body('<div class="q"><b>'+title+'</b><div class="cands" id="c4"></div></div>'+
     '<div class="result" id="lRes"></div>'+
-    '<p class="mut small">選んだら、右の y-t図の ★ をタップして確かめましょう。</p>');
+    '<p class="mut small">選んだら、右の y-t図の ★ をタップして確かめましょう。</p>'+
+    '<div class="row" id="lAdvRow" style="display:none">'+
+      (kind==='adv' ? '<button class="btn sm" id="lAdv">山の問題にもどる</button>' : '<button class="btn" id="lAdv">発展：変位が0の瞬間でもやってみる</button>')+'</div>');
   var box=A.$('#c4');
-  s.cands.forEach(function(f){
+  qz.cands.forEach(function(f){
     var d=document.createElement('div'); d.className='cand'; d.appendChild(thumb(f,x,124)); d.dataset.f=f;
     d.addEventListener('click',function(){
-      if(s.answered) return;
-      s.answered=true; s.pick=f; showMarks(); result(resText()); nav();
+      if(qz.answered) return;
+      qz.answered=true; qz.pick=f; if(kind==='basic') s.answered=true;
+      showMarks(); result(resText()); A.$('#lAdvRow').style.display=''; nav();
     });
     box.appendChild(d);
   });
+  A.$('#lAdv').addEventListener('click',function(){ s.mode = kind==='adv' ? 'basic' : 'adv'; STEPS[5](); A.yt.renderOv(); L.refresh(); });
   function showMarks(){
     A.$$('#c4 .cand').forEach(function(d){
       var f=+d.dataset.f;
-      if(f===s.pick) d.classList.add('pick', f===fc?'ok':'ng');
+      if(f===qz.pick) d.classList.add('pick', f===fc?'ok':'ng');
       else if(f===fc) d.classList.add('ok');
     });
   }
-  function resText(){ return s.pick===fc ? '<span class="okt">○</span> 選んだ形は ★ の瞬間の y-x図です。' : '<span class="ngt">×</span> 緑の枠が ★ の瞬間の y-x図です。'; }
-  if(s.answered){ showMarks(); result(resText()); }
+  function resText(){ return qz.pick===fc ? '<span class="okt">○</span> 選んだ形は ★ の瞬間の y-x図です。' : '<span class="ngt">×</span> 緑の枠が ★ の瞬間の y-x図です。'; }
+  if(qz.answered){ showMarks(); result(resText()); A.$('#lAdvRow').style.display=''; }
   A.toStart();
   nav();
 };
+/* 線の場所の変位が0になり、これから上がっていくコマ */
+function firstZeroUp(x, from){
+  for(var f=Math.max(1,from||0); f<A.N(); f++){
+    if(G.disp(f-1,x)<0 && G.disp(f,x)>=0) return f;
+  }
+  return -1;
+}
 function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
 /* コマ f の y-x図の小さな絵（線つき） */
 function thumb(f, x, w){
@@ -2016,6 +2062,8 @@ STEPS[6]=function(){
     if(A.lines.length>=2) return true;
     var x=nearestBall(p.x);
     if(Math.abs(x-A.lines[0].x)<20){ A.toast('いまの線から少しはなれた場所をタップしましょう'); return true; }
+    // 問いが決まらない置き方は避ける：t = 0 ですでに山にある場所、1本目とちょうど同じ動きをする場所
+    if(G.disp(0,x) > G.AMP*0.9 || Math.abs(x-A.lines[0].x)%G.LAM===0){ A.toast('その玉では比べにくいので、別の玉をタップしましょう'); return true; }
     A.lines.push({x:x}); s.x2=x; A.emit('lines');
     A.ytReveal={upto:0}; A.yt.renderBase();
     draw(); return true;
@@ -2024,7 +2072,7 @@ STEPS[6]=function(){
     var x1=A.lines[0].x, x2=s.x2;
     body('<p>もう1か所、線を置きましょう。左の<b>y-x図</b>で、いまの線から少しはなれた玉をタップします。</p>'+
       '<p class="mut small">2本目の線は紫です。同じ y-t図に重ねて描きます。</p>'+
-      (x2!=null ? q('t = 0 のあと、先に山（いちばん上）になるのは、どちらの場所？',['青の線（'+L.xText(x1)+'）','紫の線（'+L.xText(x2)+'）'],'c5') : '')+
+      (x2!=null ? q('▶ で動かしたとき、t = 0 のあと、先に山（いちばん上）になるのは、どちらの場所？',['青の線（'+L.xText(x1)+'）','紫の線（'+L.xText(x2)+'）'],'c5') : '')+
       '<div class="result" id="lRes"></div>');
     if(x2!=null){
       var c1=firstCrest(x1,0), c2=firstCrest(x2,0), correct=c1<=c2?0:1;
@@ -2060,7 +2108,8 @@ STEPS[7]=function(){
     q('t = 0 のあと、線の場所の玉は上がる？下がる？（'+(s.cur==='right'?'右へ進む波':'左へ進む波')+'）',['上がる','下がる'],'c6')+
     '<div class="result" id="lRes"></div>'+
     '<div class="row"><button class="btn" id="lSwitch"></button></div>'+
-    '<div class="thumbrow" id="lThumbs"></div>');
+    '<div class="thumbrow" id="lThumbs"></div>'+
+    '<div class="q" id="lSolve7" style="display:none"></div>');
   var sw=A.$('#lSwitch');
   sw.textContent = s.cur==='right' ? '左へ進む波に切り替える' : '右へ進む波に切り替える';
   sw.disabled = !s[dirKey];
@@ -2070,8 +2119,15 @@ STEPS[7]=function(){
     s[dirKey]={pick:i}; mark('c6',i,up?0:1);
     result((i===(up?0:1)?'<span class="okt">○</span> ':'<span class="ngt">×</span> ')+'再生して、y-t図を描きます。');
     A.toStart();
-    S.sweep(function(){ keepThumb(); A.play(); sw.disabled=false; nav(); });
+    S.sweep(function(){ keepThumb(); solve(); A.play(); sw.disabled=false; nav(); });
   });
+  function solve(){
+    var box=A.$('#lSolve7'); if(!box) return;
+    if(s.r && s.l && s.img && s.img.right && s.img.left){
+      box.style.display='';
+      box.innerHTML='<b>確かめよう</b><p>2つの y-t図を比べると、この場所の玉は、右へ進む波では<b>上がってから下がり</b>、左へ進む波では<b>下がってから上がる</b>ことが、y-t図からも分かります。</p>';
+    }
+  }
   function keepThumb(){
     s.img=s.img||{};
     s.img[s.cur]=A.$('#cvYt').toDataURL('image/png');
@@ -2086,7 +2142,7 @@ STEPS[7]=function(){
       box.appendChild(fig);
     });
   }
-  thumbs();
+  thumbs(); solve();
   nav();
 };
 
@@ -2205,7 +2261,7 @@ P.go = function(k){
   // ステップに入るときの共通の状態
   S.enabled=true; S.tapMode=false; S.predMode=false; S.onDot=null; S.onWrap=null;
   S.showMine = P.step<=4;
-  A.ytLocked=false; A.ytReveal=null; L.star=null; mode.vid=null; mode.yt=null;
+  A.ytLocked=false; A.ytReveal=null; L.star=null; L.ghosts=[]; mode.vid=null; mode.yt=null;
   if(P.step!==2 && P.step!==3 && P.step!==4) S.setDim(false);
   A.tool=tool;
   STEPS[P.step]();

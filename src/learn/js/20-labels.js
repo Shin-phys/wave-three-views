@@ -6,7 +6,7 @@
    ========================================================= */
 (function(A){
 'use strict';
-var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null};
+var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[]};
 var XCOL='#5aa9ff', TCOL='#ff8a3d', MINE='#ff6fb5';
 
 /* 学ぶ版では、2本目の線を紫にする（オレンジは時刻 t に使うため） */
@@ -52,6 +52,17 @@ function drawVid(ctx, V){
       ctx.beginPath(); ctx.moveTo(cx,H); ctx.lineTo(cx,H-6); ctx.stroke();
       if(k>0) ctx.fillText((k*10)+' cm', cx+2, H-1);
     }
+  }
+  // 前に止めた瞬間の y-x図をうすく重ねる（ステップ0）
+  if(L.ghosts.length && s.yAt){
+    L.ghosts.forEach(function(gf){
+      ctx.save(); ctx.strokeStyle='rgba(255,138,61,.55)'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      for(var gx=0; gx<=s.W; gx+=2){ var gy=V.sy2c(s.yAt(gf,gx)), cxx=V.sx2c(gx); if(gx) ctx.lineTo(cxx,gy); else ctx.moveTo(cxx,gy); }
+      ctx.stroke(); ctx.restore();
+      ctx.fillStyle='rgba(255,170,110,.95)'; ctx.font='11px system-ui'; ctx.textAlign='right'; ctx.textBaseline='top';
+      ctx.fillText('点線：1回目に止めた t = '+A.timeOf(gf).toFixed(2)+' s', V.cssW-8, 6);
+    });
   }
   // 位置線の足元に x
   A.lines.forEach(function(l,i){
