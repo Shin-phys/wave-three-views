@@ -1865,6 +1865,7 @@ STEPS[0]=function(){
       var html = s.stops===0 ?
         '<div>時刻 <b class="tcol">t = '+t+' s</b> の、波の形。<br>横軸は場所 <b class="xcol">x</b>、縦軸はつりあいの位置からのずれ（変位）<b>y</b>。</div><div class="big">これを <b>y-x図</b> といいます</div>' :
         '<div>時刻 <b class="tcol">t = '+t+' s</b> の、波の形。</div><div class="big">これも <b>y-x図</b> です</div>'+
+        '<div style="margin-top:6px">y-x図は、<b>時刻 t を1つに決めて</b>（止めて）、各場所の変位を並べた図です。止める時刻がちがえば、y-x図もちがいます。</div>'+
         (s.first!=null ? '<div class="small mut" style="margin-top:6px">うすい点線は、1回目に止めた t = '+A.timeOf(s.first).toFixed(2)+' s の y-x図です。</div>' : '');
       var fNow=A.cur;
       A.naming.show('yx', html, function(){
