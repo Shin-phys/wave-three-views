@@ -6,7 +6,7 @@
    ========================================================= */
 (function(A){
 'use strict';
-var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[], subT:null};
+var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[], subT:null, track:null};
 var XCOL='#5aa9ff', TCOL='#ff8a3d', MINE='#ff6fb5';
 
 /* 学ぶ版では、2本目の線を紫にする（オレンジは時刻 t に使うため） */
@@ -84,6 +84,21 @@ function drawVid(ctx, V){
     var by2=V.sy2c(g.Y0-g.disp(A.cur,L.ball)), bx2=V.sx2c(L.ball);
     ctx.fillStyle=MINE; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
     ctx.beginPath(); ctx.arc(bx2,by2,6,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  }
+  // 確かめるとき（ステップ6・7）：t = f0 での位置のうすい印と、いまの位置への矢印
+  if(L.track && s.yAt){
+    var tx=V.sx2c(L.track.x), ty0=V.sy2c(s.yAt(L.track.f0,L.track.x)), ty1=V.sy2c(s.yAt(A.cur,L.track.x));
+    ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.setLineDash([3,3]); ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(tx,ty0,7,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    var dy=ty1-ty0;
+    if(Math.abs(dy)>6){
+      var hs=7, sg=dy>0?1:-1;
+      ctx.strokeStyle='#ffd24a'; ctx.fillStyle='#ffd24a'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(tx+12,ty0); ctx.lineTo(tx+12,ty1-sg*hs); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(tx+12,ty1); ctx.lineTo(tx+12-6,ty1-sg*hs); ctx.lineTo(tx+12+6,ty1-sg*hs); ctx.fill();
+    }
+    ctx.fillStyle=MINE; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(tx,ty1,6,0,Math.PI*2); ctx.fill(); ctx.stroke();
   }
   // 進む向きの矢印（ステップ6）
   if(L.arrow){

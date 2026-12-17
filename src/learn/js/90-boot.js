@@ -51,6 +51,7 @@ function boot(){
   A.study.init();
   A.labels.init();
   A.naming.init();
+  A.cta.init();
   A.part1.init();
   A.part2.init();
   A.practice.init();

@@ -444,8 +444,8 @@ STEPS[4]=function(){
     '<p>線の場所の玉について、<b>横波表示</b>での高さ（右向きの変位を上）を、左の図でタップしましょう。タップすると'+rec()+'に点が打たれて、少し先のコマへ進みます。</p>'+
     '<p class="small">打った点：<b id="lDotN">0</b> 個　<button class="btn sm" id="lUndo">1つもどる</button></p>'+
     '<div class="row"><button class="btn" id="lPred">続きを予想して描く</button></div><p class="mut small" id="lPredHint"></p>'+
-    '<div class="q"><b>何点か打ったら、記録して確かめましょう。</b>'+
-    '<div class="row"><button class="btn primary" id="lRec">記録をはじめる</button><button class="btn sm" id="lSkip">最後までとばす</button></div></div>')+
+    '<div class="q"><b>何点か打ったら、左の図の「▶ 記録をはじめる」を押して確かめましょう。</b>'+
+    '<div class="row"><button class="btn sm" id="lSkip">最後までとばす</button></div></div>')+
     '<div class="result" id="lRes"></div>'+
     '<div class="q" id="lSum" style="display:none"><b>確かめよう</b><p>縦波も、横波表示にすれば、第1部の横波と同じように <b>y-x図</b> と <b>y-t図</b> で表せます。y-t図の縦軸も、右向きの変位を上にとったものです。</p>'+
     '<div class="row"><button class="btn sm" id="lToPrac2">練習問題（第2部）へ</button><button class="btn sm" id="lOther">別の玉でやり直す</button></div></div>');
@@ -457,14 +457,13 @@ STEPS[4]=function(){
     S.predMode=!S.predMode; pr.classList.toggle('on',S.predMode);
     A.$('#lPredHint').textContent = S.predMode ? rec()+'の上を、左から右へなぞって描きます。' : '';
   });
-  var rb=A.$('#lRec');
-  if(rb) rb.addEventListener('click',function(){
+  function startRec(){
     S.tapMode=false; S.predMode=false; A.ytLocked=true;
-    rb.disabled=true;
-    S.record('normal').then(function(done){ if(done) after(); else rb.disabled=false; nav(); });
+    S.record('normal').then(function(done){ if(done) after(); else A.cta.show('▶ 記録をはじめる', startRec, 'corner'); nav(); });
     nav();
-  });
-  var sk=A.$('#lSkip'); if(sk) sk.addEventListener('click',function(){ S.tapMode=false; S.predMode=false; S.finish(); after(); });
+  }
+  if(!S.recorded) A.cta.show('▶ 記録をはじめる', startRec, 'corner');
+  var sk=A.$('#lSkip'); if(sk) sk.addEventListener('click',function(){ A.cta.hide(); S.tapMode=false; S.predMode=false; S.finish(); after(); });
   function after(){
     transport(true); A.ytLocked=false;
     if(A.naming.yt){ P.go(4); return; }
@@ -491,7 +490,7 @@ STEPS[4]=function(){
 
 /* ---------- 進め方 ---------- */
 P.go = function(k){
-  S.cancel(); A.stop();
+  S.cancel(); A.stop(); A.cta.cancel(); A.cta.hide();
   if(raf){ cancelAnimationFrame(raf); raf=null; }
   // 回している途中の矢印は、着地させておく
   for(var b in vis.land){ if(vis.land[b]!=null && vis.land[b]>-Infinity) vis.land[b]=-Infinity; }

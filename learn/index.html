@@ -264,6 +264,17 @@ details.teacher summary{cursor:pointer;color:var(--mut);font-size:.9rem;min-heig
 #lSteps li::before{content:attr(data-step)}
 #lSteps li.done::before{content:"✓"}
 
+/* 確かめるためのボタン（左の図の上に重ねる。learn/04 §3） */
+.cta{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;line-height:1.2;
+  font:700 17px system-ui,sans-serif;padding:12px 22px;border-radius:999px;border:2px solid #fff;
+  background:rgba(90,169,255,.95);color:#06121f;box-shadow:0 4px 18px rgba(0,0,0,.5);cursor:pointer;
+  animation:ctaPulse 1.6s ease-in-out infinite}
+.cta[hidden]{display:none}
+@keyframes ctaPulse{0%,100%{box-shadow:0 0 0 0 rgba(90,169,255,.55)}50%{box-shadow:0 0 0 12px rgba(90,169,255,0)}}
+@media (prefers-reduced-motion: reduce){.cta{animation:none}}
+.choices .btn.sel{background:#1d3352;border-color:#5aa9ff}
+.cta.corner{left:auto;top:auto;right:10px;bottom:22px;transform:none;font-size:15px;padding:9px 16px}
+
 </style>
 </head>
 <body class="learn">
@@ -1493,7 +1504,7 @@ function grab(url, meta, onProg){
    ========================================================= */
 (function(A){
 'use strict';
-var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[], subT:null};
+var L = A.labels = {showX:false, showT:true, ball:null, trail:false, arrow:0, star:null, ghosts:[], subT:null, track:null};
 var XCOL='#5aa9ff', TCOL='#ff8a3d', MINE='#ff6fb5';
 
 /* 学ぶ版では、2本目の線を紫にする（オレンジは時刻 t に使うため） */
@@ -1572,6 +1583,21 @@ function drawVid(ctx, V){
     ctx.fillStyle=MINE; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
     ctx.beginPath(); ctx.arc(bx2,by2,6,0,Math.PI*2); ctx.fill(); ctx.stroke();
   }
+  // 確かめるとき（ステップ6・7）：t = f0 での位置のうすい印と、いまの位置への矢印
+  if(L.track && s.yAt){
+    var tx=V.sx2c(L.track.x), ty0=V.sy2c(s.yAt(L.track.f0,L.track.x)), ty1=V.sy2c(s.yAt(A.cur,L.track.x));
+    ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.setLineDash([3,3]); ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(tx,ty0,7,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    var dy=ty1-ty0;
+    if(Math.abs(dy)>6){
+      var hs=7, sg=dy>0?1:-1;
+      ctx.strokeStyle='#ffd24a'; ctx.fillStyle='#ffd24a'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(tx+12,ty0); ctx.lineTo(tx+12,ty1-sg*hs); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(tx+12,ty1); ctx.lineTo(tx+12-6,ty1-sg*hs); ctx.lineTo(tx+12+6,ty1-sg*hs); ctx.fill();
+    }
+    ctx.fillStyle=MINE; ctx.strokeStyle='#fff'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(tx,ty1,6,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  }
   // 進む向きの矢印（ステップ6）
   if(L.arrow){
     var ax=V.cssW/2, ay=18, len=60*L.arrow;
@@ -1609,6 +1635,58 @@ L.init = function(){
   A.on('frame',heads);
   A.on('lines',heads);
   A.on('source',heads);
+};
+
+})(W);
+
+/* ========== 22-cta.js ========== */
+/* =========================================================
+   確かめるためのボタンと、ゆっくり再生（learn/04-screen.md §3、WAVE-L-F-18）
+   答えを選ぶときの視線は右の説明欄にあり、答えは左の図の動きにある。
+   そこで「確かめる」ボタンは左の y-x図の上に重ねて出し、押してから動かす。
+   動かすときは 1/4 の速さで、見たいところまで動かして止める。
+   ========================================================= */
+(function(A){
+'use strict';
+var C = A.cta = {};
+var btn=null, tok=null;
+
+C.init = function(){
+  btn=document.createElement('button');
+  btn.className='cta'; btn.id='lCta'; btn.type='button'; btn.hidden=true;
+  A.$('#vidWrap').appendChild(btn);
+  // 再生中は「次へ」などを押せないようにする（study の busy に含める）
+  var S=A.study, ob=S.busy;
+  S.busy=function(){ return ob() || C.busy(); };
+};
+
+/* 左の図の上にボタンを出す。押したら消えて onClick。
+   pos = 'corner' のときは右下の隅に出す（図の上で点を打つ操作をじゃましないように） */
+C.show = function(label, onClick, pos){
+  if(!btn) return;
+  btn.textContent=label; btn.hidden=false;
+  btn.classList.toggle('corner', pos==='corner');
+  btn.onclick=function(e){ e.stopPropagation(); C.hide(); onClick(); };
+};
+C.hide = function(){ if(btn){ btn.hidden=true; btn.onclick=null; } };
+
+C.busy = function(){ return !!tok; };
+C.cancel = function(){ if(tok) tok.cancel=true; tok=null; };
+
+/* コマ 0 から toF まで、rate 倍の速さで動かし、y-t図も同じところまで描く */
+C.playTo = function(toF, rate, onDone){
+  C.cancel();
+  var t=tok={cancel:false}, fps=A.src.fps||30, t0=performance.now();
+  var rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  A.stop(); A.goto(0);
+  (function step(now){
+    if(t.cancel) return;
+    var f = rm ? toF : Math.min(toF, Math.floor((now-t0)/1000*fps*rate));
+    A.goto(f);
+    A.ytReveal={upto:f+1}; A.yt.renderBase(); A.yt.follow(f);
+    if(f<toF) requestAnimationFrame(step);
+    else { tok=null; if(onDone) onDone(); }
+  })(t0);
 };
 
 })(W);
@@ -1777,9 +1855,11 @@ function onChoice(id, fn){
   });
 }
 function mark(id, pick, correct){
-  var box=A.$('#'+id); box.dataset.done='1';
+  var box=A.$('#'+id); if(!box) return; box.dataset.done='1';
   A.$$('button',box).forEach(function(b){
     var i=+b.dataset.i;
+    b.classList.remove('sel','ok','ng');
+    if(correct==='wait'){ if(i===pick) b.classList.add('sel'); b.disabled=i!==pick; return; }   // 確かめるまで正誤は見せない
     if(i===pick) b.classList.add(i===correct||correct==null?'ok':'ng');
     else if(i===correct && pick!==correct) b.classList.add('ok');
     b.disabled = i!==pick && i!==correct;
@@ -1832,8 +1912,8 @@ function okNow(){
   if(k===3) return S.pred.length>1 || S.dotCount()>=Math.floor(A.N()/ADV);
   if(k===4) return S.recorded && A.naming.yt;
   if(k===5) return s.answered;
-  if(k===6) return s.answered;
-  if(k===7) return s.r && s.l;
+  if(k===6) return s.checked;
+  if(k===7) return s.r && s.r.checked && s.l && s.l.checked;
   if(k===8) return s.recorded;
   return true;
 }
@@ -1964,16 +2044,17 @@ STEPS[4]=function(){
   S.tapMode=false; S.predMode=false; A.ytLocked=true;
   if(!S.recorded) A.ytReveal={upto:0};
   mode.vid=function(){ return true; };
-  body('<p>「記録をはじめる」を押すと、線の場所の玉の動きが、'+rec()+'に記録されていきます。</p>'+
+  body('<p>左の図の「▶ 記録をはじめる」を押すと、線の場所の玉の動きが、'+rec()+'に記録されていきます。</p>'+
     '<p>あなたが打った点と予想の線と、比べましょう。</p>'+
     '<div class="result" id="lRes"></div>'+
     '<div class="row small"><label>速さ <select id="lSpeed"><option value="slow">ゆっくり</option><option value="normal" selected>ふつう</option><option value="fast">はやい</option></select></label></div>'+
-    '<div class="row"><button class="btn primary" id="lRec">記録をはじめる</button><button class="btn sm" id="lSkip">最後までとばす</button></div>');
-  A.$('#lRec').addEventListener('click',function(){
-    S.record(A.$('#lSpeed').value).then(function(done){ transport(S.recorded); if(done) nameYt(); nav(); });
+    '<div class="row"><button class="btn sm" id="lSkip">最後までとばす</button></div>');
+  function start(){
+    S.record(A.$('#lSpeed').value).then(function(done){ transport(S.recorded); if(done) nameYt(); else if(!S.recorded) A.cta.show('▶ 記録をはじめる', start); nav(); });
     nav();
-  });
-  A.$('#lSkip').addEventListener('click',function(){ S.finish(); transport(true); nameYt(); nav(); });
+  }
+  if(!S.recorded) A.cta.show('▶ 記録をはじめる', start);
+  A.$('#lSkip').addEventListener('click',function(){ A.cta.hide(); S.finish(); transport(true); nameYt(); nav(); });
   if(S.recorded) transport(true);
   if(A.naming.yt) result('右の図が <b>y-t図</b> です。打った点と予想の線と比べましょう。');
   nav();
@@ -2021,7 +2102,8 @@ STEPS[5]=function(){
   var title = kind==='adv' ?
     '発展：右の y-t図の ★ の瞬間、y-x図はどんな形でしょう？' :
     '右の y-t図の ★ の瞬間、y-x図はどんな形でしょう？';
-  body('<div class="q"><b>'+title+'</b><div class="cands" id="c4"></div></div>'+
+  body('<p>▶ で動かして、時刻とともに波の形がどう変わるか見てから考えましょう。</p>'+
+    '<div class="q"><b>'+title+'</b><div class="cands" id="c4"></div></div>'+
     '<div class="result" id="lRes"></div>'+
     '<p class="mut small">選んだら、右の y-t図の ★ をタップして確かめましょう。</p>'+
     '<div class="row" id="lAdvRow" style="display:none">'+
@@ -2093,16 +2175,33 @@ STEPS[6]=function(){
     var x1=A.lines[0].x, x2=s.x2;
     body('<p>もう1か所、線を置きましょう。左の<b>y-x図</b>で、いまの線から少しはなれた玉をタップします。</p>'+
       '<p class="mut small">2本目の線は紫です。同じ y-t図に重ねて描きます。</p>'+
+      (x2!=null && !s.answered ? '<p>▶ で動かして、山がどちらへ進むか見てから考えましょう。</p>' : '')+
       (x2!=null ? q('▶ で動かしたとき、t = 0 のあと、先に山（いちばん上）になるのは、どちらの場所？',['青の線（'+L.xText(x1)+'）','紫の線（'+L.xText(x2)+'）'],'c5') : '')+
       '<div class="result" id="lRes"></div>');
     if(x2!=null){
       var c1=firstCrest(x1,0), c2=firstCrest(x2,0), correct=c1<=c2?0:1;
-      if(s.answered){ mark('c5',s.pick,correct); }
+      var xf=correct===0?x1:x2, ff=Math.min(c1,c2);
+      function judge(){
+        mark('c5',s.pick,correct);
+        result((s.pick===correct?'<span class="okt">○</span> ':'<span class="ngt">×</span> ')+'先に山になったのは、'+(correct===0?'青の線':'紫の線')+'（'+L.xText(xf)+'）の場所です。'+
+          (s.swept?'':'<div class="row"><button class="btn sm" id="lMore6">続きも再生する</button></div>'));
+        var mo=A.$('#lMore6');
+        if(mo) mo.addEventListener('click',function(){ mo.disabled=true; L.track=null; s.swept=true; A.toStart(); S.sweep(function(){ transport(true); judge(); nav(); }); nav(); });
+      }
+      function check(){
+        L.track={x:xf, f0:0};
+        A.cta.playTo(ff, 0.25, function(){ s.checked=true; judge(); nav(); });
+        nav();
+      }
+      if(s.checked){ judge(); }
+      else if(s.answered){ mark('c5',s.pick,'wait'); transport(false); A.ytReveal={upto:0}; A.cta.show('▶ 確かめる', check); }
       else A.ytReveal={upto:0};
       onChoice('c5',function(i){
-        s.answered=true; s.pick=i; mark('c5',i,correct);
-        result((i===correct?'<span class="okt">○</span> ':'<span class="ngt">×</span> ')+'2か所の y-t図を描きます。');
-        A.toStart(); S.sweep(function(){ nav(); });
+        s.answered=true; s.pick=i; mark('c5',i,'wait');
+        A.stop(); A.toStart(); transport(false);
+        result('左の図の「▶ 確かめる」を押して、ゆっくり動かして確かめましょう。');
+        A.cta.show('▶ 確かめる', check);
+        nav();
       });
     }
     A.yt.renderBase(); nav();
@@ -2118,11 +2217,11 @@ STEPS[7]=function(){
   var X=80;                                  // t = 0 の y-x図で、変位が0の玉（16 cm）
   setLine(X);
   L.showX=true; L.ball=null; L.star=null; L.arrow=s.cur==='right'?1:-1;
-  showYt(true); transport(true);
+  var dirKey=s.cur==='right'?'r':'l';
+  showYt(true); transport(!!(s[dirKey] && s[dirKey].checked));     // 答えて確かめるまでは再生ボタンを出さない
   S.tapMode=false; S.showMine=false; S.setDim(false); A.ytLocked=false; A.maxLines=1;
   mode.vid=function(){ return true; }; mode.yt=null;
   A.toStart();
-  var dirKey=s.cur==='right'?'r':'l';
   var up = G.disp(1,X) > G.disp(0,X);       // このあと上がるか
   if(!s[dirKey]) A.ytReveal={upto:0};
   body('<p>線の場所（'+L.xText(X)+'）の玉に注目します。y-x図の上の矢印が、波の進む向きです。</p>'+
@@ -2133,14 +2232,34 @@ STEPS[7]=function(){
     '<div class="q" id="lSolve7" style="display:none"></div>');
   var sw=A.$('#lSwitch');
   sw.textContent = s.cur==='right' ? '左へ進む波に切り替える' : '右へ進む波に切り替える';
-  sw.disabled = !s[dirKey];
-  sw.addEventListener('click',function(){ s.cur = s.cur==='right'?'left':'right'; STEPS[7](); });
-  if(s[dirKey]) { mark('c6', s[dirKey].pick, up?0:1); }
+  sw.disabled = !(s[dirKey] && s[dirKey].checked);
+  sw.addEventListener('click',function(){ A.cta.cancel(); A.cta.hide(); L.track=null; s.cur = s.cur==='right'?'left':'right'; STEPS[7](); A.view.renderOv(); L.refresh(); });
+  var T4=Math.round(G.T*G.FPS/4), correct=up?0:1;
+  function judge(){
+    var a=s[dirKey];
+    mark('c6', a.pick, correct);
+    result((a.pick===correct?'<span class="okt">○</span> ':'<span class="ngt">×</span> ')+'線の場所の玉は、t = 0 のあと<b>'+(up?'上がり':'下がり')+'</b>ました。'+
+      (a.swept?'':'<div class="row"><button class="btn sm" id="lMore7">続きも再生して y-t図を描く</button></div>'));
+    var mo=A.$('#lMore7');
+    if(mo) mo.addEventListener('click',function(){
+      mo.disabled=true; L.track=null; a.swept=true; A.toStart();
+      S.sweep(function(){ keepThumb(); solve(); transport(true); judge(); A.play(); sw.disabled=false; nav(); });
+      nav();
+    });
+  }
+  function check(){
+    L.track={x:X, f0:0};
+    A.cta.playTo(T4, 0.25, function(){ s[dirKey].checked=true; judge(); sw.disabled=false; nav(); });
+    nav();
+  }
+  if(s[dirKey] && s[dirKey].checked){ judge(); }
+  else if(s[dirKey]){ mark('c6', s[dirKey].pick, 'wait'); A.cta.show('▶ 確かめる', check); }
   onChoice('c6',function(i){
-    s[dirKey]={pick:i}; mark('c6',i,up?0:1);
-    result((i===(up?0:1)?'<span class="okt">○</span> ':'<span class="ngt">×</span> ')+'再生して、y-t図を描きます。');
+    s[dirKey]={pick:i}; mark('c6',i,'wait');
     A.toStart();
-    S.sweep(function(){ keepThumb(); solve(); A.play(); sw.disabled=false; nav(); });
+    result('左の図の「▶ 確かめる」を押して、ゆっくり動かして確かめましょう。');
+    A.cta.show('▶ 確かめる', check);
+    nav();
   });
   function solve(){
     var box=A.$('#lSolve7'); if(!box) return;
@@ -2186,37 +2305,42 @@ STEPS[8]=function(){
   body('<p>前が急で、後ろがなだらかな山が右へ進みます。▶ で再生して、形を見ましょう。</p>'+
     '<div class="q"><b>線の場所（'+L.xText(X)+'）の y-t図は、どんな形になる？</b><div class="cands" id="c7"></div></div>'+
     '<div class="result" id="lRes"></div>'+
-    '<div class="row"><button class="btn primary" id="lRec7">記録して確かめる</button></div>'+
     '<p class="mut small">y-t図の横の縮尺は、y-x図と同じにしてあります。</p>');
   var box=A.$('#c7');
   kinds.forEach(function(k){
     var d=document.createElement('div'); d.className='cand'; d.dataset.k=k; d.appendChild(shape(k));
-    d.addEventListener('click',function(){ if(s.answered) return; s.answered=true; s.pick=k; marks(); nav(); A.$('#lRec7').disabled=false; });
+    d.addEventListener('click',function(){
+      if(s.answered) return; s.answered=true; s.pick=k; marks(); waitRec(); nav();
+    });
     box.appendChild(d);
   });
   function marks(){
     A.$$('#c7 .cand').forEach(function(d){
       var k=d.dataset.k;
+      if(!s.recorded){ if(k===s.pick) d.classList.add('pick'); return; }      // 記録して確かめるまで正誤は見せない
       if(k===s.pick) d.classList.add('pick', k==='ok'?'ok':'ng');
       else if(k==='ok' && s.recorded) d.classList.add('ok');
     });
     if(s.recorded) result(s.pick==='ok'?'<span class="okt">○</span> 選んだ形と、記録した y-t図を比べましょう。':'<span class="ngt">×</span> 緑の枠の形と、記録した y-t図を比べましょう。');
   }
-  var rec=A.$('#lRec7'); rec.disabled=!s.answered;
-  rec.addEventListener('click',function(){
-    rec.disabled=true;
+  function waitRec(){
+    if(s.recorded) return;
+    result('左の図の「▶ 記録して確かめる」を押しましょう。');
+    A.cta.show('▶ 記録して確かめる', record7);
+  }
+  function record7(){
     S.record('fast').then(function(done){
       if(done){
         s.recorded=true; A.goto(Math.min(A.N()-1,fShow)); marks();
         // 山が線を通る時間帯が見えるように y-t図をずらす
         var fA=Math.round((X+10)/G.VP*G.FPS);
         A.$('#ytWrap').scrollLeft=Math.max(0, A.yt.f2c(fA)-40);
-      }
-      rec.disabled=false; nav();
+      } else waitRec();
+      nav();
     });
     nav();
-  });
-  if(s.answered) marks();
+  }
+  if(s.answered){ marks(); waitRec(); }
   nav();
 };
 /* 候補の形：ok = 時間とともに急に上がり、なだらかに下がる（y-t図） */
@@ -2276,7 +2400,7 @@ STEPS[9]=function(){
 
 /* ---------- 進め方 ---------- */
 P.go = function(k){
-  S.cancel(); A.stop();
+  S.cancel(); A.stop(); A.cta.cancel(); A.cta.hide(); L.track=null;
   if(P.step===8 && k!==8 && A.src){ A.src.ppfManual=false; }
   P.step=A.clamp(k,0,9);
   // ステップに入るときの共通の状態
@@ -2768,8 +2892,8 @@ STEPS[4]=function(){
     '<p>線の場所の玉について、<b>横波表示</b>での高さ（右向きの変位を上）を、左の図でタップしましょう。タップすると'+rec()+'に点が打たれて、少し先のコマへ進みます。</p>'+
     '<p class="small">打った点：<b id="lDotN">0</b> 個　<button class="btn sm" id="lUndo">1つもどる</button></p>'+
     '<div class="row"><button class="btn" id="lPred">続きを予想して描く</button></div><p class="mut small" id="lPredHint"></p>'+
-    '<div class="q"><b>何点か打ったら、記録して確かめましょう。</b>'+
-    '<div class="row"><button class="btn primary" id="lRec">記録をはじめる</button><button class="btn sm" id="lSkip">最後までとばす</button></div></div>')+
+    '<div class="q"><b>何点か打ったら、左の図の「▶ 記録をはじめる」を押して確かめましょう。</b>'+
+    '<div class="row"><button class="btn sm" id="lSkip">最後までとばす</button></div></div>')+
     '<div class="result" id="lRes"></div>'+
     '<div class="q" id="lSum" style="display:none"><b>確かめよう</b><p>縦波も、横波表示にすれば、第1部の横波と同じように <b>y-x図</b> と <b>y-t図</b> で表せます。y-t図の縦軸も、右向きの変位を上にとったものです。</p>'+
     '<div class="row"><button class="btn sm" id="lToPrac2">練習問題（第2部）へ</button><button class="btn sm" id="lOther">別の玉でやり直す</button></div></div>');
@@ -2781,14 +2905,13 @@ STEPS[4]=function(){
     S.predMode=!S.predMode; pr.classList.toggle('on',S.predMode);
     A.$('#lPredHint').textContent = S.predMode ? rec()+'の上を、左から右へなぞって描きます。' : '';
   });
-  var rb=A.$('#lRec');
-  if(rb) rb.addEventListener('click',function(){
+  function startRec(){
     S.tapMode=false; S.predMode=false; A.ytLocked=true;
-    rb.disabled=true;
-    S.record('normal').then(function(done){ if(done) after(); else rb.disabled=false; nav(); });
+    S.record('normal').then(function(done){ if(done) after(); else A.cta.show('▶ 記録をはじめる', startRec, 'corner'); nav(); });
     nav();
-  });
-  var sk=A.$('#lSkip'); if(sk) sk.addEventListener('click',function(){ S.tapMode=false; S.predMode=false; S.finish(); after(); });
+  }
+  if(!S.recorded) A.cta.show('▶ 記録をはじめる', startRec, 'corner');
+  var sk=A.$('#lSkip'); if(sk) sk.addEventListener('click',function(){ A.cta.hide(); S.tapMode=false; S.predMode=false; S.finish(); after(); });
   function after(){
     transport(true); A.ytLocked=false;
     if(A.naming.yt){ P.go(4); return; }
@@ -2815,7 +2938,7 @@ STEPS[4]=function(){
 
 /* ---------- 進め方 ---------- */
 P.go = function(k){
-  S.cancel(); A.stop();
+  S.cancel(); A.stop(); A.cta.cancel(); A.cta.hide();
   if(raf){ cancelAnimationFrame(raf); raf=null; }
   // 回している途中の矢印は、着地させておく
   for(var b in vis.land){ if(vis.land[b]!=null && vis.land[b]>-Infinity) vis.land[b]=-Infinity; }
@@ -3481,6 +3604,7 @@ function boot(){
   A.study.init();
   A.labels.init();
   A.naming.init();
+  A.cta.init();
   A.part1.init();
   A.part2.init();
   A.practice.init();
