@@ -171,7 +171,7 @@ STEPS[2]=function(){
     '<p>「その場所だけを残す」を押して、▶ で再生しましょう。</p>'+
     '<button class="btn" id="lDim"></button>'+
     '<div class="q" id="lSolve2"'+(s.dimmed?'':' style="display:none"')+'><b>確かめよう</b>'+
-    '<p>▶ で再生して、この場所の玉は<b>上下に動くだけ</b>で、右へは進んでいかないことを確かめましょう。</p></div>');
+    '<p>波を伝えている玉の並びを <b>媒質</b> といいます。▶ で再生して、この場所の媒質（玉）は<b>上下に動くだけ</b>で、右へは進んでいかないことを確かめましょう。</p></div>');
   var btn=A.$('#lDim');
   var lab=function(){ btn.textContent=S.dimOn()?'全体を見る':'その場所だけを残す'; };
   lab();
@@ -233,7 +233,8 @@ STEPS[4]=function(){
     var x=L.xText(A.lines[0].x);
     setTimeout(function(){
       A.naming.show('yt',
-        '<div>場所 <b class="xcol">'+x+'</b> の、時刻ごとの変位。<br>横軸は時刻 <b class="tcol">t</b>、縦軸はつりあいの位置からのずれ（変位）<b>y</b>。</div><div class="big">これを <b>y-t図</b> といいます</div>',
+        '<div>場所 <b class="xcol">'+x+'</b> の、時刻ごとの変位。<br>横軸は時刻 <b class="tcol">t</b>、縦軸はつりあいの位置からのずれ（変位）<b>y</b>。</div><div class="big">これを <b>y-t図</b> といいます</div>'+
+        '<div style="margin-top:6px">y-t図は、<b>場所 x を1つに決めて</b>、時刻ごとの変位を並べた図です。時刻を1つに決めた y-x図とは、決めるものが入れかわっています。</div>',
         function(){ result('右の図が <b>y-t図</b> です。打った点と予想の線と比べましょう。'); nav(); });
     }, 350);
   }
@@ -268,7 +269,7 @@ STEPS[5]=function(){
     return false;
   };
   var title = kind==='adv' ?
-    '発展：右の y-t図の ★ の瞬間（変位が0で、これから上がっていくところ）、y-x図はどんな形でしょう？' :
+    '発展：右の y-t図の ★ の瞬間、y-x図はどんな形でしょう？' :
     '右の y-t図の ★ の瞬間、y-x図はどんな形でしょう？';
   body('<div class="q"><b>'+title+'</b><div class="cands" id="c4"></div></div>'+
     '<div class="result" id="lRes"></div>'+

@@ -471,7 +471,8 @@ STEPS[4]=function(){
     var x=L.xText(A.lines[0].x);
     setTimeout(function(){
       A.naming.show('yt',
-        '<div>場所 <b class="xcol">'+x+'</b> の玉の、時刻ごとの変位（右向きを上）。<br>横軸は時刻 <b class="tcol">t</b>、縦軸は変位 <b>y</b>。</div><div class="big">これを <b>y-t図</b> といいます</div>',
+        '<div>場所 <b class="xcol">'+x+'</b> の玉の、時刻ごとの変位（右向きを上）。<br>横軸は時刻 <b class="tcol">t</b>、縦軸は変位 <b>y</b>。</div><div class="big">これを <b>y-t図</b> といいます</div>'+
+        '<div style="margin-top:6px">y-t図は、<b>場所 x を1つに決めて</b>（1つの玉を選んで）、時刻ごとの変位を並べた図です。</div>',
         function(){ P.go(4); }, {top:LG.BAND, ylab:'y（変位、右向きを上）'});
     }, 350);
   }
